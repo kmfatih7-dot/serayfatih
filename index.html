@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>Doğum Günün Kutlu Olsun Doğa 🎂 27. Yaşın Kutlu Olsun</title>
+<style>
+:root{--bg:#0d0b1a;--card:rgba(255,255,255,.065);--bd:rgba(255,255,255,.14);--gold:#f6c453;--gsoft:rgba(246,196,83,.18);--pink:#ff7aa2;--rose:#ffb3c6;--purple:#a57bff;--green:#3ddc97;--red:#ff5c77;--beige:#d9b99b;--text:#f8f5ff;--muted:#b4b0d0}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:radial-gradient(circle at 85% 10%,#2b1742 0%,var(--bg) 52%,#070611 100%);color:var(--text);min-height:100vh;overflow-x:hidden;line-height:1.55}
+button{font-family:inherit;cursor:pointer;border:none;transition:transform .14s,background .2s,box-shadow .2s}
+button:active{transform:scale(.96)}
+.topbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:rgba(13,11,26,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--bd);gap:8px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:1rem;color:var(--gold);cursor:pointer;letter-spacing:.2px}
+.top-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pill-btn{background:var(--card);color:var(--text);border:1px solid var(--bd);padding:7px 13px;border-radius:999px;font-size:.82rem;font-weight:600;display:inline-flex;align-items:center;gap:5px}
+.pill-btn:hover{background:rgba(255,255,255,.13)}
+.pill-btn.active{border-color:var(--gold);color:var(--gold);background:var(--gsoft)}
+.container{max-width:980px;margin:0 auto;padding:18px 14px 85px}
+.hidden{display:none!important}
+#praise-toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(110px);background:linear-gradient(135deg,#ff7aa2,#a57bff);color:#fff;font-weight:700;padding:11px 22px;border-radius:999px;box-shadow:0 12px 30px rgba(255,122,162,.4);z-index:999;opacity:0;pointer-events:none;transition:all .32s;text-align:center;font-size:.94rem;max-width:92vw}
+#praise-toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.glass{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:22px 18px;backdrop-filter:blur(14px);box-shadow:0 18px 45px rgba(0,0,0,.38)}
+.contract-wrap{max-width:780px;margin:8px auto}
+.bday-hero{text-align:center;background:linear-gradient(135deg,rgba(246,196,83,.2),rgba(255,122,162,.22));border:1px solid rgba(246,196,83,.5);border-radius:18px;padding:22px 16px;margin-bottom:18px}
+.bday-hero h1{font-size:clamp(1.45rem,4vw,2rem);color:var(--gold);margin-bottom:6px}
+.bday-hero p{color:#fff;font-size:.98rem}
+.contract-badge{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--gsoft);color:var(--gold);font-size:.8rem;font-weight:800;margin-bottom:10px}
+.letter-box{background:rgba(246,196,83,.08);border-left:4px solid var(--gold);padding:16px 18px;border-radius:12px;margin:12px 0 18px;color:#fff7e3;font-size:.95rem}
+.clause-list{list-style:none;display:grid;gap:9px;margin-bottom:20px}
+.clause-list li{background:rgba(255,255,255,.045);padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.09);font-size:.91rem}
+.clause-list li strong{color:var(--gold)}
+.primary-btn{background:linear-gradient(135deg,var(--gold),#ff9f43);color:#14121d;font-weight:800;font-size:.98rem;padding:14px 24px;border-radius:14px;width:100%;box-shadow:0 8px 24px rgba(246,196,83,.25)}
+.sec-btn{background:rgba(255,255,255,.11);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:.9rem}
+.sec-btn:hover{background:rgba(255,255,255,.19)}
+.action-row{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;justify-content:center}
+/* Nena Player Card */
+.nena-bar{background:linear-gradient(135deg,rgba(165,123,255,.18),rgba(255,122,162,.16));border:1px solid rgba(255,179,198,.35);border-radius:18px;padding:14px 16px;margin-bottom:20px;display:flex;flex-direction:column;gap:10px}
+.nena-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.nena-top h4{color:var(--rose);font-size:.96rem}
+.nena-bar audio{width:100%;height:38px;border-radius:10px}
+/* Hub */
+.hub-header{text-align:center;margin-bottom:18px}
+.hub-header h1{font-size:clamp(1.45rem,4vw,1.95rem);margin-bottom:6px;color:#fff}
+.hub-header p{color:var(--muted);font-size:.92rem;max-width:660px;margin:0 auto}
+.boxes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.gift-box{background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.03));border:1px solid var(--bd);border-radius:18px;padding:18px;text-align:left;color:var(--text);display:flex;flex-direction:column;gap:7px}
+.gift-box:hover{transform:translateY(-3px);border-color:var(--pink);box-shadow:0 12px 28px rgba(255,122,162,.15)}
+.gift-icon{font-size:1.95rem}
+.gift-tag{align-self:flex-start;font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,122,162,.2);color:#ffd0df}
+.gift-box h3{font-size:1.06rem;color:#fff}.gift-box p{font-size:.84rem;color:var(--muted)}
+.sec-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.sec-head h2{font-size:1.32rem;color:var(--gold)}
+.cat-bar{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+/* Reward + Mini Letter */
+.reward-banner{background:linear-gradient(135deg,rgba(61,220,151,.14),rgba(246,196,83,.18));border:2px solid var(--gold);border-radius:20px;padding:20px 16px;text-align:center;margin:16px 0}
+.reward-banner .r-tag{display:inline-block;background:var(--gold);color:#14121d;font-weight:800;font-size:.76rem;padding:4px 12px;border-radius:999px;margin-bottom:8px}
+.reward-banner h3{font-size:1.2rem;color:#fff;margin-bottom:8px}
+.reward-banner p{color:#fff7e3;font-size:.92rem}
+.mini-letter{margin-top:14px;background:rgba(255,122,162,.12);border:1px solid rgba(255,179,198,.35);border-radius:14px;padding:14px;text-align:left;font-size:.9rem;color:#ffeef4}
+.mini-letter strong{color:var(--rose);display:block;margin-bottom:4px}
+/* Cards & Choices */
+.dilemma-card{background:linear-gradient(145deg,rgba(255,122,162,.11),rgba(165,123,255,.11));border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px 16px;margin-bottom:14px}
+.dilemma-source{font-size:.76rem;color:var(--gold);font-weight:700;text-transform:uppercase;margin-bottom:6px}
+.dilemma-text{font-size:1.08rem;font-weight:600;margin-bottom:14px}
+.dilemma-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.choice-card{background:rgba(13,11,26,.65);border:1px solid var(--bd);color:var(--text);padding:14px;border-radius:13px;text-align:left;font-size:.93rem}
+.choice-card:hover{border-color:var(--pink);background:rgba(255,122,162,.16)}
+.choice-card.picked{border-color:var(--gold);background:var(--gsoft)}
+.fact-box{margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(165,123,255,.14);border:1px solid rgba(165,123,255,.35);font-size:.89rem;color:#efe9ff}
+.options-grid{display:grid;gap:9px}
+.opt-btn{background:rgba(255,255,255,.05);color:var(--text);border:1px solid var(--bd);padding:13px 15px;border-radius:13px;text-align:left;font-size:.94rem}
+.opt-btn.correct{background:rgba(61,220,151,.2);border-color:var(--green);color:#d8ffec}
+.opt-btn.wrong{background:rgba(255,92,119,.2);border-color:var(--red);color:#ffd8df}
+/* Wordle */
+.wordle-board{display:grid;grid-template-rows:repeat(6,1fr);gap:7px;max-width:310px;margin:0 auto 16px}
+.w-row{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.w-cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;border-radius:10px;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.03)}
+.w-cell.correct{background:#2ea043;border-color:#2ea043;color:#fff}
+.w-cell.present{background:#c99a1e;border-color:#c99a1e;color:#fff}
+.w-cell.absent{background:#33394d;border-color:#33394d;color:#aab2c8}
+.kb{display:grid;gap:5px;max-width:520px;margin:0 auto}
+.kb-row{display:flex;justify-content:center;gap:4px}
+.kb-key{background:rgba(255,255,255,.13);color:#fff;font-weight:700;padding:11px 6px;min-width:26px;flex:1;max-width:42px;border-radius:7px;font-size:.82rem}
+.kb-key.wide{max-width:64px;background:var(--gsoft);color:var(--gold)}
+.kb-key.correct{background:#2ea043}.kb-key.present{background:#c99a1e}.kb-key.absent{background:#232738;color:#6c748c}
+/* Bracket */
+.vs-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch}
+@media(max-width:640px){.vs-grid{grid-template-columns:1fr}.vs-badge{margin:0 auto}}
+.vs-card{background:linear-gradient(155deg,rgba(255,255,255,.08),rgba(165,123,255,.09));border:2px solid var(--bd);border-radius:18px;padding:24px 16px;cursor:pointer;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px}
+.vs-card:hover{border-color:var(--gold);transform:translateY(-3px)}
+.vs-emoji{font-size:2.3rem}.vs-card h4{font-size:1.15rem;color:#fff}.vs-card p{font-size:.88rem;color:var(--muted)}
+.vs-badge{width:46px;height:46px;border-radius:50%;align-self:center;background:linear-gradient(135deg,var(--pink),var(--purple));display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff}
+.bracket-progress{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.stage-pill{font-size:.75rem;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.06);color:var(--muted)}
+.stage-pill.now{background:var(--gsoft);color:var(--gold);font-weight:700}
+/* Flags & Blind */
+.flag-btns{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:14px}
+.flag-btn{padding:13px 10px;border-radius:13px;font-weight:700;color:#111;font-size:.9rem}
+.flag-green{background:var(--green)}.flag-beige{background:var(--beige)}.flag-red{background:var(--red);color:#fff}.flag-run{background:#7f1d1d;color:#fff}
+.rank-slots{display:grid;gap:7px;margin-top:14px}
+.rank-slot{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px dashed var(--bd);padding:9px 12px;border-radius:11px;cursor:pointer;font-size:.92rem}
+.rank-slot.filled{border-style:solid;border-color:var(--green);cursor:default}
+.rank-num{width:30px;height:30px;border-radius:8px;background:var(--gold);color:#111;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+/* FRP */
+.frp-hud{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.frp-stat{background:rgba(255,255,255,.07);border:1px solid var(--bd);padding:5px 11px;border-radius:9px;font-size:.8rem;color:var(--gold);font-weight:700}
+.frp-story{background:rgba(13,11,26,.75);border:1px solid rgba(246,196,83,.35);border-radius:16px;padding:20px;margin-bottom:14px;font-size:1.02rem;line-height:1.65}
+.frp-ending-box{background:linear-gradient(135deg,rgba(165,123,255,.22),rgba(255,122,162,.18));border:2px solid var(--purple);border-radius:18px;padding:22px;margin-bottom:14px}
+.frp-ending-box h3{color:var(--gold);font-size:1.3rem;margin-bottom:8px}
+.frp-log{font-size:.8rem;color:var(--muted);margin-bottom:12px;padding:8px 12px;border-left:3px solid var(--purple);background:rgba(255,255,255,.03)}
+/* Tier */
+.tier-board{display:grid;gap:7px;margin-top:16px}
+.tier-row{display:grid;grid-template-columns:54px 1fr;gap:8px;background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:11px;overflow:hidden;min-height:48px}
+.tier-label{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.15rem;color:#111}
+.t-S{background:#ff5c77;color:#fff}.t-A{background:#ff9f43}.t-B{background:#f6c453}.t-C{background:#3ddc97}.t-D{background:#54a0ff;color:#fff}.t-F{background:#6c748c;color:#fff}
+.tier-items{display:flex;flex-wrap:wrap;gap:5px;padding:7px;align-items:center}
+.tier-chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);padding:4px 9px;border-radius:7px;font-size:.8rem;font-weight:600}
+.tier-btns{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:12px}
+.tier-pick-btn{padding:9px 15px;border-radius:9px;font-weight:900;font-size:.95rem;min-width:46px}
+/* Blackjack */
+.bj-table{background:radial-gradient(circle at center,#144734 0%,#0b291e 100%);border:2px solid rgba(246,196,83,.45);border-radius:20px;padding:18px;text-align:center}
+.bj-cards{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:84px;margin:10px 0}
+.bj-card{width:58px;height:82px;background:#fff;color:#111;border-radius:9px;display:flex;flex-direction:column;justify-content:space-between;padding:5px 7px;font-weight:800;font-size:1rem;box-shadow:0 6px 14px rgba(0,0,0,.35)}
+.bj-card.red{color:#d9264a}.bj-card.back{background:linear-gradient(135deg,#a57bff,#ff7aa2);color:#fff;align-items:center;justify-content:center;font-size:1.4rem}
+/* DOĞA Blok (8x8) */
+.blk-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:340px;margin:0 auto 14px;background:rgba(0,0,0,.35);padding:8px;border-radius:14px;border:1px solid var(--bd)}
+.blk-cell{aspect-ratio:1;border-radius:6px;background:rgba(255,255,255,.06);cursor:pointer;transition:background .15s}
+.blk-cell.filled{background:linear-gradient(135deg,var(--pink),var(--purple));box-shadow:inset 0 0 6px rgba(255,255,255,.35)}
+.blk-cell.preview{background:rgba(246,196,83,.45)}
+.blk-tray{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+.blk-piece{background:rgba(255,255,255,.06);border:2px solid var(--bd);border-radius:12px;padding:10px;cursor:pointer;display:grid;gap:3px;min-width:74px;place-items:center}
+.blk-piece.sel{border-color:var(--gold);background:var(--gsoft);transform:scale(1.06)}
+.blk-mini{width:15px;height:15px;border-radius:3px}
+/* Puzzle */
+.puz-grid{display:grid;gap:4px;max-width:330px;margin:0 auto 14px;background:rgba(0,0,0,.4);padding:6px;border-radius:14px;border:1px solid var(--gold)}
+.puz-tile{aspect-ratio:1;border-radius:8px;cursor:pointer;background-repeat:no-repeat;display:flex;align-items:flex-end;justify-content:flex-end;padding:4px;font-size:.72rem;font-weight:800;color:rgba(255,255,255,.85);text-shadow:0 1px 3px #000}
+.puz-tile.empty{background:rgba(255,255,255,.04)!important;cursor:default}
+/* 2048 & Memory */
+.g2048-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-width:320px;margin:0 auto 14px;background:rgba(0,0,0,.35);padding:8px;border-radius:16px;touch-action:none}
+.g2048-cell{aspect-ratio:1;border-radius:10px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800}
+.mem-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:340px;margin:0 auto 14px}
+.mem-card{aspect-ratio:1;border-radius:12px;background:linear-gradient(135deg,rgba(255,122,162,.25),rgba(165,123,255,.25));border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:1.7rem;cursor:pointer}
+.mem-card.open{background:rgba(255,255,255,.16);border-color:var(--gold)}
+.mem-card.done{background:rgba(61,220,151,.22);border-color:var(--green)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand" onclick="goHub()">🎂 İyi Ki Doğdun Doğa • 27</div>
+  <div class="top-actions">
+    <button id="homeBtn" class="pill-btn hidden" onclick="goHub()">🎁 Kutular</button>
+    <button id="musicBtn" class="pill-btn" onclick="toggleMusic()">🎂 Doğum Günü Müziği: Kapalı</button>
+  </div>
+</div>
+<div id="praise-toast">Aferin bebeğim ✨</div>
+
+<div class="container">
+  <!-- 1. GENİŞLETİLMİŞ SÖZLEŞME -->
+  <section id="view-contract" class="contract-wrap glass">
+    <div class="bday-hero">
+      <h1>🎂 Doğum Günün Kutlu Olsun, İyi Ki Doğdun Doğa! 🎂</h1>
+      <p>4 Aralık 1999 → 4 Aralık 2026 • 27. Yaşın Kutlu Olsun Doğum Günü Kızı ✨💛</p>
+    </div>
+    <span class="contract-badge">📜 RESMİ 27. YAŞ & ÖMÜR BOYU ORTAKLIK SÖZLEŞMESİ</span>
+    <div class="letter-box">
+      <strong>Fatih'ten Doğa'sına:</strong><br><br>
+4 Aralık 1999'da bu dünyaya geldiğin günden beri evrenin en güzel tesadüflerinden birinin başrolüsün. Seninle saatlerce konuşmak, aynı dizilerde kaybolmak, felsefi açmazlarda birbirimizi köşeye sıkıştırmak ve gülüşünü duymak benim en sevdiğim rutinim.
+      4 Aralık 1999'da bu dünyaya geldiğin günden beri evrenin en güzel tesadüflerinden birinin başrolüsün. Aramızda şehirler olsa da aynı ekrana bakıp saatlerce konuşmak, aynı dizilerde kaybolmak, felsefi açmazlarda birbirimizi köşeye sıkıştırmak ve senin gülüşünü duymak benim en sevdiğim rutinim. 27. yaşın için sana sadece bugün değil, telefonda ya da bilgisayarda ne zaman canın sıkılsa açıp oynayabileceğin, içi oyunlarla, hikayelerle ve küçük notlarla dolu özel bir evren kurdum. İyi ki doğdun, iyi ki varsın!
+    </div>
+    <ul class="clause-list">
+      <li><strong>Madde 1 (Sınırsız Şımarıklık Hakkı):</strong> Doğa, 27. yaşında ve sonraki tüm yaşlarında bu sitedeki her hamlesinde Fatih tarafından övülme ve şımartılma hakkına sahiptir.</li>
+      <li><strong>Madde 2 (Spoiler Dokunulmazlığı):</strong> Lost 1. sezon ve HIMYM ilk 3 sezon sınırlarına sadık kalınacak; izlenmemiş bölümlerden tek kelime spoiler verilmeyecektir.</li>
+      <li><strong>Madde 3 (Meksika Açmazı Serbestisi):</strong> Zorlayıcı ilişki ve felsefe sorularında ne kadar zıt düşünülürse düşünülsün küsmek yasak, sabaha kadar savunma yapmak serbesttir.</li>
+      <li><strong>Madde 4 (Ortak Evren):</strong> Aynı ekranda buluşmak, çiftliğimizi büyütmek, iki kişilik maceralarda omuz omuza karar vermek ve gece sohbetleri bu ortaklığın vazgeçilmez parçasıdır.</li>
+      <li><strong>Madde 5 (Blackjack & Oyun Adaleti):</strong> 21'de, DOĞA Blok'ta veya Wordle'da şanssız giden turlar hemen unutulur; kazanılan turlar günlerce övünme hakkı doğurur.</li>
+      <li><strong>Madde 6 (FRP Kader Ortaklığı):</strong> 6 farklı evrende 48 karar boyunca verilen seçimlerin sonuçları ciddiyetle sahiplenilecek, hikayenin sonu birlikte yorumlanacaktır.</li>
+      <li><strong>Madde 7 (Love n Time Evreni):</strong> Fatih, Doğa, Moritz isimleri bu sitenin ve ortak hayal dünyamızın dokunulmaz karakterleridir.</li>
+      <li><strong>Madde 8 (1–5 Sene Tatil Garantisi):</strong> Oyunların sonunda şansına çıkan Van Kedi Evi, İzmir Alsancak, İstanbul, Karadeniz ve diğer tüm rota ödülleri ortak yapılacaklar listesine işlenir.</li>
+      <li><strong>Madde 9 (Müzik Protokolü):</strong> Doğum günü melodisi eşliğinde gezmek ve Nena'nın <em>Irgendwie, irgendwo, irgendwann</em> şarkısını baştan sona dinlemek serbesttir.</li>
+      <li><strong>Madde 10 (Süresiz Geçerlilik):</strong> İşbu sözleşme 4 Aralık 2026 itibarıyla yürürlüğe girer ve her yeni yaşta otomatik olarak yenilenir.</li>
+    </ul>
+    <button class="primary-btn" onclick="acceptContract()">💍 Okudum, Onayladım ve Kabul Ediyorum — Kutuları Aç!</button>
+  </section>
+
+  <!-- 2. HUB -->
+  <section id="view-hub" class="hidden">
+    <div class="hub-header">
+      <h1>🎁 27. Yaş Doğum Günü Evrenin, Doğa</h1>
+      <p>Hem telefonda dikey ekranda hem bilgisayarda saatlerce vakit geçirebileceğin 14 özel oyun ve sürpriz kutu!</p>
+    </div>
+
+    <!-- NENA ORİJİNAL SÖZLÜ OYNATICI -->
+    <div class="nena-bar">
+      <div class="nena-top">
+        <h4>🌌 Özel Şarkımız: Nena — Irgendwie, irgendwo, irgendwann (Orijinal Sözlü)</h4>
+        <label class="pill-btn active" style="cursor:pointer">📂 MP3 Seç<input type="file" accept="audio/*" style="display:none" onchange="loadLocalNena(this)"/></label>
+      </div>
+      <audio id="nenaAudio" controls preload="metadata" src="nena.aac"></audio>
+      <div id="nenaHint" style="font-size:.78rem;color:var(--muted)">İpucu: <code>DOGA</code> Seni Cok Seviyorum.</div>
+    </div>
+
+    <div class="boxes-grid">
+      <button class="gift-box" onclick="openGame('wordle')"><div class="gift-icon">🟩</div><span class="gift-tag">🇹🇷 Türkçe & 🇬🇧 İngilizce</span><h3>Çift Dilli Wordle (330+ Kelime)</h3><p>180+ beş harfli Türkçe kelime (ÇĞİÖŞÜ klavyeli) ve 150+ basit İngilizce kelimeyle sınırsız Wordle!</p></button>
+      <button class="gift-box" onclick="openGame('bj')"><div class="gift-icon">🃏</div><span class="gift-tag">Yeni • Kart Oyunu</span><h3>Blackjack (21) vs. Bot</h3><p>1000 çiple krupiye bota karşı 21 oyna: Bahis, Kart Çek, Kal, İkiye Katla ve seri ödülleri!</p></button>
+      <button class="gift-box" onclick="openGame('block')"><div class="gift-icon">🧱</div><span class="gift-tag">Yeni • Blok Oyunu</span><h3>DOĞA Blok (8×8 Puzzle)</h3><p>Pastel & altın blokları 8×8 tahtaya yerleştir, satır ve sütunları patlatıp kombo yap!</p></button>
+      <button class="gift-box" onclick="openGame('puzzle')"><div class="gift-icon">🧩</div><span class="gift-tag">Yeni • Görsel Yapboz</span><h3>Fatih & Doğa Yapbozu</h3><p>Van & İstanbul gecesi özel çizimimizle (ya da kendi fotoğrafınla) 3×3 / 4×4 kaydırmalı yapboz.</p></button>
+      <button class="gift-box" onclick="openGame('g2048')"><div class="gift-icon">💖</div><span class="gift-tag">Yeni • Girlie Glam</span><h3>Birthday Glam 2048</h3><p>Kaydırarak doğum günü simgelerini birleştir: 🕯️→🧁→🎀→💄→💐→💍→🎂→👑→💖!</p></button>
+      <button class="gift-box" onclick="openGame('memory')"><div class="gift-icon">🎀</div><span class="gift-tag">Yeni • Girlie Mini Oyun</span><h3>Girlie Hafıza Kartları</h3><p>16 kartlık pembe-altın doğum günü hafıza eşleştirme oyunu.</p></button>
+<button class="gift-box" onclick="openGame('hilow')"><div class="gift-icon">🃏</div><span class="gift-tag">Yeni • Chill Kart Oyunu</span><h3>Alt-Üst (High-Low) Kart Serisi</h3><p>Sıradaki kart açık karttan büyük mü küçük mü gelecek? 7'li seri yap, ödülü kap!</p></button>
+      <button class="gift-box" onclick="openGame('tarot')"><div class="gift-icon">🔮</div><span class="gift-tag">Yeni • 27. Yaş Kehaneti</span><h3>Girlie Tarot & Şans Kartları</h3><p>3 gizemli karttan birini seç, 27. yaşın için bugünün özel mesajını aç!</p></button>
+      <button class="gift-box" onclick="openGame('magic8')"><div class="gift-icon">🎱</div><span class="gift-tag">Yeni • Chill Karar Küresi</span><h3>Kozmik Evet / Hayır Küresi</h3><p>Aklından bir soru tut ve küreye dokun; kader senin için ne diyor gör!</p></button>
+      <button class="gift-box" onclick="openGame('frp')"><div class="gift-icon">⚔️</div><span class="gift-tag">6 Dev Evren • 48 Tercih</span><h3>FRP: Seçimlerinle Hikayeyi Yaz</h3><p>Winden, Ada, İstanbul 2049, Karanlık Orman, Gece Treni ve Son Sığınak'ta 48 kararlık macera ve gerçek sonlar!</p></button>
+      <button class="gift-box" onclick="openGame('bracket')"><div class="gift-icon">🏆</div><span class="gift-tag">5 Kategori • SON 64</span><h3>64'lü Dev Turnuva Ağacı</h3><p>Moritz & Doğa dahil bizim diziler, Türk dizileri, Hollywood çiftleri, Erkek & Kadın kombinleri!</p></button>
+      <button class="gift-box" onclick="openGame('blind10')"><div class="gift-icon">🔟</div><span class="gift-tag">Love n Time + Diziler • 1–10</span><h3>Karakter Kör Sıralama (1–10)</h3><p>Fatih, Doğa, Moritz, Karl, Alice (Love n Time) ve izlediğimiz tüm dizi/film karakterleriyle 1–10 sıralama!</p></button>
+      <button class="gift-box" onclick="openGame('tier')"><div class="gift-icon">📊</div><span class="gift-tag">S / A / B / C / D / F</span><h3>Karakter & Çift Tier List</h3><p>Love n Time ve tüm ortak evren karakterlerini S'den F'ye katmanlara ayır!</p></button>
+      <button class="gift-box" onclick="openGame('dilemma')"><div class="gift-icon">🌶️</div><span class="gift-tag">24 Yetişkin & Felsefi Açmaz</span><h3>Meksika Açmazı & İkilemler</h3><p>Gerçekçi ilişki çıkmazları ve sabaha kadar tartıştıracak felsefi senaryolar.</p></button>
+      <button class="gift-box" onclick="openGame('vocab')"><div class="gift-icon">📖</div><span class="gift-tag">36 A-B-C Şıklı Sözcük</span><h3>Tanımdan Sözcük Avı</h3><p>Edebi, psikolojik ve estetik ince kavramları tanımdan bil.</p></button>
+      <button class="gift-box" onclick="openGame('flags')"><div class="gift-icon">🚩</div><span class="gift-tag">32 Yetişkin İlişki Kartı</span><h3>Red / Green / Beige Flag</h3><p>Zorlayıcı ve gerçekçi ilişki alışkanlıklarını sınıflandır.</p></button>
+      <button class="gift-box" onclick="openGame('blind')"><div class="gift-icon">🎲</div><span class="gift-tag">1–5 Aktivite Sıralama</span><h3>Blind Ranking (1–5)</h3><p>Sıradaki kartı bilmeden 1'den 5'e yerleştir!</p></button>
+    </div>
+  </section>
+
+  <!-- OYUN EKRANLARI -->
+  <section id="view-wordle" class="glass hidden">
+    <div class="sec-head"><h2>🟩 Çift Dilli Wordle</h2><div style="display:flex;gap:6px"><button id="wTabTR" class="pill-btn active" onclick="setWordleLang('TR')">🇹🇷 Türkçe</button><button id="wTabEN" class="pill-btn" onclick="setWordleLang('EN')">🇬🇧 English</button><button class="pill-btn" onclick="initWordle()">🔄 Yeni</button></div></div>
+    <p id="wordle-status" style="text-align:center;color:var(--muted);margin-bottom:12px;font-size:.92rem"></p>
+    <div id="wordle-board" class="wordle-board"></div>
+    <div id="wordle-kb" class="kb"></div>
+    <div id="wordle-reward"></div>
+  </section>
+
+  <section id="view-bj" class="glass hidden">
+    <div class="sec-head"><h2>🃏 Blackjack (21) vs. Bot</h2><span id="bj-chips" class="pill-btn active">💎 1000 Çip</span></div>
+    <div id="bj-body"></div>
+  </section>
+
+  <section id="view-block" class="glass hidden">
+    <div class="sec-head"><h2>🧱 DOĞA Blok (8×8)</h2><div style="display:flex;gap:7px"><span id="blk-score" class="pill-btn active">Skor: 0 / 300</span><button class="pill-btn" onclick="initBlock()">🔄 Yenile</button></div></div>
+    <p style="text-align:center;color:var(--muted);font-size:.86rem;margin-bottom:10px">Aşağıdan bir bloğa dokun, sonra 8×8 tahtada koymak istediğin kareye dokun! 300 puanda sürpriz açılır.</p>
+    <div id="blk-grid" class="blk-grid"></div>
+    <div id="blk-tray" class="blk-tray"></div>
+    <div id="blk-reward"></div>
+  </section>
+
+  <section id="view-puzzle" class="glass hidden">
+    <div class="sec-head"><h2>🧩 Fatih & Doğa Yapbozu</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill-btn active" onclick="initPuzzle(3)">3×3</button><button class="pill-btn" onclick="initPuzzle(4)">4×4</button><label class="pill-btn" style="cursor:pointer">📷 Fotoğraf Yükle<input type="file" accept="image/*" style="display:none" onchange="loadPuzzlePhoto(this)"/></label></div></div>
+    <p id="puz-info" style="text-align:center;color:var(--muted);font-size:.86rem;margin-bottom:10px">Boş karenin yanındaki parçalara dokunarak Van & İstanbul gecesi çizimimizi tamamla!</p>
+    <div id="puz-grid" class="puz-grid"></div>
+    <div id="puz-reward"></div>
+  </section>
+
+  <section id="view-g2048" class="glass hidden">
+    <div class="sec-head"><h2>💖 Birthday Glam 2048</h2><div style="display:flex;gap:7px"><span id="g2048-score" class="pill-btn active">Skor: 0</span><button class="pill-btn" onclick="init2048()">🔄 Yeni</button></div></div>
+    <p style="text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:10px">Ekranda parmağını kaydır veya ok tuşlarını kullan! 512 puana ulaş, sürpriz mektubu aç.</p>
+    <div id="g2048-grid" class="g2048-grid"></div>
+    <div class="action-row"><button class="sec-btn" onclick="move2048('up')">⬆️</button><button class="sec-btn" onclick="move2048('left')">⬅️</button><button class="sec-btn" onclick="move2048('down')">⬇️</button><button class="sec-btn" onclick="move2048('right')">➡️</button></div>
+    <div id="g2048-reward"></div>
+  </section>
+
+  <section id="view-memory" class="glass hidden">
+    <div class="sec-head"><h2>🎀 Girlie Hafıza Kartları</h2><div style="display:flex;gap:7px"><span id="mem-moves" class="pill-btn active">Hamle: 0</span><button class="pill-btn" onclick="initMemory()">🔄 Yenile</button></div></div>
+    <div id="mem-grid" class="mem-grid"></div>
+    <div id="mem-reward"></div>
+  </section>
+<section id="view-hilow" class="glass hidden">
+    <div class="sec-head"><h2>🃏 Alt-Üst (High-Low) Kart Serisi</h2><span id="hl-streak" class="pill-btn active">Seri: 0 / 7</span></div>
+    <div id="hl-body"></div>
+  </section>
+
+  <section id="view-tarot" class="glass hidden">
+    <div class="sec-head"><h2>🔮 Girlie Tarot & 27. Yaş Kehaneti</h2><button class="pill-btn active" onclick="initTarot()">🔄 Kartları Karıştır</button></div>
+    <div id="tarot-body"></div>
+  </section>
+
+  <section id="view-magic8" class="glass hidden">
+    <div class="sec-head"><h2>🎱 Kozmik Evet / Hayır Küresi</h2></div>
+    <div id="magic8-body"></div>
+  </section>
+
+  <section id="view-dilemma" class="glass hidden"><div class="sec-head"><h2>🌶️ Meksika Açmazı & İkilemler</h2><span id="dilemma-count" class="pill-btn active">1 / 24</span></div><div id="dilemma-body"></div><div class="action-row"><button class="sec-btn" onclick="nextDilemma()">🔀 Rastgele</button><button class="sec-btn" onclick="nextDilemma(true)">➡️ Sıradaki</button></div></section>
+  <section id="view-vocab" class="glass hidden"><div class="sec-head"><h2>📖 Tanımdan Sözcük Avı</h2><span id="vocab-score" class="pill-btn active">Skor: 0</span></div><div id="vocab-body"></div></section>
+  <section id="view-bracket" class="glass hidden"><div class="sec-head"><h2>🏆 64'lü Dev Turnuva Ağacı</h2><span id="bracket-stage" class="pill-btn active">Kategori Seç</span></div><div class="cat-bar" id="bracket-cats"></div><div class="bracket-progress" id="bracket-progress"></div><div id="bracket-body"></div></section>
+  <section id="view-flags" class="glass hidden"><div class="sec-head"><h2>🚩 Red / Green / Beige Flag</h2><span id="flag-count" class="pill-btn active">1 / 32</span></div><div id="flag-body"></div></section>
+  <section id="view-blind" class="glass hidden"><div class="sec-head"><h2>🎲 Kör Sıralama (1–5)</h2><button class="pill-btn active" onclick="initBlind()">🔄 Yeni Tur</button></div><div id="blind-body"></div></section>
+  <section id="view-frp" class="glass hidden"><div class="sec-head"><h2>⚔️ FRP: Seçimlerinle Hikayeyi Yaz</h2><div style="display:flex;gap:7px;align-items:center"><span id="frp-step-badge" class="pill-btn active hidden">Tercih: 1 / 48</span><button class="pill-btn active" onclick="showFrpMenu()">📚 Senaryolar</button></div></div><div id="frp-body"></div></section>
+  <section id="view-blind10" class="glass hidden"><div class="sec-head"><h2>🔟 Karakter Kör Sıralama (1–10)</h2><button class="pill-btn active" onclick="initBlind10()">🔄 Yeni 10 Kart</button></div><div id="blind10-body"></div></section>
+  <section id="view-tier" class="glass hidden"><div class="sec-head"><h2>📊 Karakter & Çift Tier List</h2><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pill-btn active" onclick="initTier(20)">🎲 20 Kart</button><button class="pill-btn active" onclick="initTier(40)">⚡ 40 Kart</button><button class="pill-btn active" onclick="initTier(999)">🔥 Tümü</button></div></div><div id="tier-body"></div></section>
+</div>
+
+<script>
+/* ===== RNG TATİL ÖDÜLLERİ (1-5 SENE) & VAN->İSTANBUL MİNİ MEKTUPLAR ===== */
+const RNG_TRIPS=[
+  ["Van Kedi Evi'ne gidip o güzel gözlü kedileri birlikte sevmeye","Van Gölü kenarında çay içip gün batımını izleyeceğimiz o sakin gün bizi bekliyor."],
+  ["İzmir Alsancak'ta Kordon boyunda gün batımı yürüyüşüne çıkmaya","Deniz esintisi, sıcak sohbet ve plansız bir Ege akşamı."],
+  ["İstanbul'da Boğaz kenarında kahve içip vapur turu yapmaya","Martı sesleri eşliğinde yan yana oturup uzun uzun konuşacağız."],
+  ["Karadeniz yaylalarında sislerin içinde sabah kahvaltısı yapmaya","Yeşilin ve yağmurun ortasında tüm gürültüden uzak birkaç gün."],
+  ["Kapadokya'da gün doğumunda gökyüzündeki balonları izlemeye","Soğuk sabah havasında sıcak kahveyle o manzarayı paylaşacağız."],
+  ["Kaş'ta sakin bir koyda yaz tatiline çıkmaya","Kitaplar, berrak deniz ve acele etmeden geçen günler."],
+  ["Eskişehir'de Porsuk Çayı kenarında hafta sonu kaçamağı yapmaya","Sokakları yürüyüp kahvecileri tek tek keşfedeceğiz."],
+  ["Urla'da taş sokaklarda akşam yemeği yiyip sahilde yürümeye","Sakin, dingin ve tam ikimizin seveceği bir Ege rotası."],
+  ["Ayvalık Cunda sokaklarında dondurma yiyip fotoğraf çekmeye","Renkli kapılar, dar sokaklar ve bolca gülüş."],
+  ["Sapanca'da göl kenarında şömineli ahşap bir evde dinlenmeye","Dışarıda yağmur yağarken içeride film ve oyun maratonu."]
+];
+const MINI_LETTERS=[
+  "Seninle aynı şeye aynı anda gülebilmek hayatta en sevdiğim his. 27. yaşın sana hep hafiflik, huzur ve bolca güzel anı getirsin Doğa'm.",
+  "Bugün senin günün, 27 yaşına hoş geldin. Günün yorgunluğunu atıp kafanı dağıtabileceğin, hep ikimize ait küçük bir köşe olsun istedim burası. İyi ki varsın.",
+  "Akşam çayı demlenirken aklımdan geçen şey hep aynı: İyi ki yollarımız kesişmiş. Yeni yaşında yüzünden o güzel gülümseme hiç eksik olmasın.",
+  "Birlikte izlediğimiz diziler, konuştuğumuz saatler ve kurduğumuz hayaller benim için çok kıymetli. Doğum günün kutlu olsun bebeğim.",
+  "Bu oyundaki ödül ne çıktıysa gerçekten el ele gidip yaşayacağımız günleri sabırsızlıkla bekliyorum. Nice güzel senelerimiz olsun.",
+  "Ne kadar yoğun günler olursa olsun günün sonunda seninle konuşunca her şey sakinleşiyor. 27. yaşın sana hak ettiğin bütün güzellikleri getirsin.",
+  "Bugün senin günün, 27 yaşına hoş geldin. İstanbul'un kalabalığı seni yorduğunda açıp kafanı dağıtabileceğin küçük bir köşe olsun istedim burası. İyi ki varsın.",
+  "Burada akşam çayı demlenirken aklımdan geçen şey hep aynı: İyi ki yollarımız kesişmiş. Yeni yaşında yüzünden o güzel gülümseme hiç eksik olmasın.",
+  "24 yaşındaki benden 27 yaşına giren sana: Birlikte izlediğimiz diziler, konuştuğumuz saatler ve kurduğumuz hayaller benim için çok kıymetli. Doğum günün kutlu olsun bebeğim.",
+  "İstanbul'un bir ucundan Van'a kadar uzanan o bağa her gün ayrı seviniyorum. Bu oyundaki ödül ne çıktıysa gerçekten gidip yaşayacağımız günleri sabırsızlıkla bekliyorum.",
+  "Ne kadar zorlu günler olursa olsun günün sonunda seninle konuşunca her şey sakinleşiyor. 27. yaşın sana hak ettiğin bütün güzellikleri getirsin Doğa'm."
+];
+function renderRngReward(retryFn){
+  const yr=Math.floor(Math.random()*5)+1;
+  const trip=RNG_TRIPS[Math.floor(Math.random()*RNG_TRIPS.length)];
+  const ltr=MINI_LETTERS[Math.floor(Math.random()*MINI_LETTERS.length)];
+  return `<div class="reward-banner"><span class="r-tag">✨ ŞANSINA ÇIKAN GELECEK ÖDÜLÜ • ${yr} SENE SONRA</span><h3>🎉 Tebrikler! ${yr} sene sonra birlikte ${trip[0]} hak kazandınız!</h3><p>${trip[1]}</p><div class="mini-letter"><strong>💌 Fatih'ten (Van) → Doğa'ya (İstanbul):</strong>${ltr}</div>${retryFn?`<button class="primary-btn" style="max-width:260px;margin-top:14px" onclick="${retryFn}">🔄 Tekrar Oyna</button>`:''}</div>`;
+}
+
+/* ===== ÖVGÜ & TEK DOĞUM GÜNÜ MELODİSİ + NENA OYNATICI ===== */
+const PRAISES=["Aferin kızım! 💛","Aferin bebeğim, harikasın! ✨","İşte benim güzelim! 🌸","Aferin kızım, zehir gibisin! 🔥","Aferin bebeğim, tam isabet! 💫","Doğa yine döktürüyor! 👑","Aferin canım, çok iyi hamle! 💛"];
+let praiseTimer=null;
+function showPraise(c){const e=document.getElementById('praise-toast');e.textContent=c||PRAISES[Math.floor(Math.random()*PRAISES.length)];e.classList.add('show');clearTimeout(praiseTimer);praiseTimer=setTimeout(()=>e.classList.remove('show'),2000);}
+
+let audioCtx=null,musicPlaying=false,musicTimeout=null,noteIndex=0;
+const BDAY_NOTES=[[261.63,.32],[261.63,.16],[293.66,.48],[261.63,.48],[349.23,.48],[329.63,.9],[261.63,.32],[261.63,.16],[293.66,.48],[261.63,.48],[392,.48],[349.23,.9],[261.63,.32],[261.63,.16],[523.25,.48],[440,.48],[349.23,.48],[329.63,.48],[293.66,.85],[466.16,.32],[466.16,.16],[440,.48],[349.23,.48],[392,.48],[349.23,1.1],[0,1.2]];
+function playNextNote(){
+  if(!musicPlaying)return;
+  if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  const[f,d]=BDAY_NOTES[noteIndex];
+  if(f>0){
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type='triangle';o.frequency.value=f;
+    g.gain.setValueAtTime(.001,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.065,audioCtx.currentTime+.03);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+d);
+    o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);
+  }
+  noteIndex=(noteIndex+1)%BDAY_NOTES.length;
+  musicTimeout=setTimeout(playNextNote,d*1000+55);
+}
+function toggleMusic(){
+  const b=document.getElementById('musicBtn');
+  if(musicPlaying){musicPlaying=false;clearTimeout(musicTimeout);b.textContent='🎂 Doğum Günü Müziği: Kapalı';b.classList.remove('active');}
+  else{
+    const na=document.getElementById('nenaAudio');if(na&&!na.paused)na.pause();
+    musicPlaying=true;noteIndex=0;playNextNote();b.textContent='🎂 Doğum Günü Müziği: Açık';b.classList.add('active');
+  }
+}
+function loadLocalNena(inp){
+  if(!inp.files||!inp.files[0])return;
+  const na=document.getElementById('nenaAudio');
+  na.src=URL.createObjectURL(inp.files[0]);na.play();
+  if(musicPlaying)toggleMusic();
+  document.getElementById('nenaHint').textContent="🎶 Yüklendi ve çalıyor! Baştan sona keyifle dinleyebilirsiniz.";
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const na=document.getElementById('nenaAudio');
+  if(na)na.addEventListener('play',()=>{if(musicPlaying)toggleMusic();});
+});
+
+/* ===== NAVİGASYON ===== */
+const VIEWS=['contract','hub','wordle','bj','block','puzzle','g2048','memory','dilemma','vocab','bracket','flags','blind','frp','blind10','tier','hilow','tarot','magic8'];
+function showView(id){VIEWS.forEach(v=>document.getElementById('view-'+v).classList.add('hidden'));document.getElementById('view-'+id).classList.remove('hidden');document.getElementById('homeBtn').classList.toggle('hidden',id==='contract'||id==='hub');window.scrollTo({top:0,behavior:'smooth'});}
+function acceptContract(){showPraise("27. yaşın kutlu olsun bebeğim! 💍💛");if(!musicPlaying)toggleMusic();showView('hub');}
+function goHub(){if(!document.getElementById('view-contract').classList.contains('hidden'))return;showView('hub');}
+function openGame(n){
+  showView(n);
+  if(n==='wordle'&&!wordleTarget)initWordle();
+  if(n==='bj'&&!bjInitDone)initBJ();
+  if(n==='block'&&!blkBoard.length)initBlock();
+  if(n==='puzzle'&&!puzTiles.length)initPuzzle(3);
+  if(n==='g2048'&&!g2048Board.length)init2048();
+  if(n==='memory'&&!memCards.length)initMemory();
+  if(n==='dilemma')renderDilemma();
+  if(n==='vocab')renderVocab();
+  if(n==='bracket')initBracketCats();
+  if(n==='flags')renderFlag();
+  if(n==='blind')initBlind();
+  if(n==='frp')showFrpMenu();
+  if(n==='blind10')initBlind10();
+  if(n==='tier')initTier(20);
+  if(n==='hilow'&&!hlCur)initHiLow();
+  if(n==='tarot')initTarot();
+  if(n==='magic8')initMagic8();
+}
+
+/* ===== 1. ÇİFT DİLLİ WORDLE (180+ TR & 150+ EN) ===== */
+const TR_WORDS="KALEM KİTAP ÇİÇEK GÜNEŞ BULUT YAĞMUR DENİZ BAHAR SEVGİ MUTLU ŞARKI HAYAL GECEY GÜZEL ÇAYCI KAHVE SOKAK ŞEHİR ORMAN YILDZ RÜZGR TOPRK İNSAN DOĞAÇ KADIN ERKEK ÇOCUK ANNEK BABAŞ KARDŞ DOSTL AŞKIM KALBİ RUHUM SABAH AKŞAM YARIN BUGÜN ŞİMDİ ZAMAN ÖMÜRL DÜNYA UZAYL GÖKYZ MASAL ROMAN ŞİİRL MÜZİK PİYAN KEMAN GİTAR RESİM SANAT FİLMİ SAHNE OYUNU KARTI PASTA TATLI ŞEKER BALIK KUŞLA KEDİC KÖPEK ASLAN KAPLN YUNUS MARTI AĞAÇL YAPRK MEYVE ELMAL ARMUT ÇİLEK KİRAZ ÜZÜML LİMON KAVUN KARPU EKMEK BÖREK ÇORBA PİLAV KEBAP KÖFTE SALTA PEYNR ZEYTN REÇEL SÜTLÜ AYRAN GAZOZ SUYUN BARDA TABAK KAŞIK ÇATAL BIÇAK MASAL KOLTK YATAK YASTK PERDE LAMBA SAATİ AYNAL DOLAP KAPIY PENCR BALKON BAHÇE KÖPRÜ VAPUR TRENİ UÇAKL ARABA OTOBS METRO BİLET VALİZ OTELİ TATİL PLAJI KUMSA DALGA RÜYAA UYKUU NEFES SESİN BAKIŞ GÜLÜŞ SÖZÜN YEMİN GÜVEN HUZUR SABIR UMUTL CESUR GÜÇLÜ ZEKİİ NAZİK KİBAR SICAK SERİN SOĞUK ILIKK YAKIN UZAKK DERİN YÜKSE ALÇAK BÜYÜK KÜÇÜK YENİİ ESKİİ TEMİZ PARLA RENKL BEYAZ SİYAH MAVİİ YEŞİL KIRMZ PEMBE MORUM ALTIN GÜMÜŞ BRONZ İNCİİ ELMAS YÜZÜK KOLYE KÜPEE BİLEK ÇANTA CÜZDN GÖZLÜ ŞAPKA CEKET KAZAK GÖMLK ETEKL ELBİS ÇİZME TOPUK".split(" ").filter(w=>w.length===5);
+const TR_CLEAN="KALEM KİTAP ÇİÇEK GÜNEŞ BULUT DENİZ BAHAR SEVGİ MUTLU ŞARKI HAYAL GÜZEL KAHVE SOKAK ŞEHİR ORMAN İNSAN KADIN ERKEK ÇOCUK SABAH AKŞAM YARIN BUGÜN ŞİMDİ ZAMAN DÜNYA MASAL ROMAN MÜZİK KEMAN GİTAR RESİM SANAT SAHNE PASTA TATLI ŞEKER BALIK ASLAN YUNUS MARTI MEYVE ARMUT ÇİLEK KİRAZ LİMON KAVUN EKMEK BÖREK ÇORBA PİLAV KEBAP KÖFTE AYRAN GAZOZ TABAK KAŞIK ÇATAL BIÇAK YATAK PERDE LAMBA DOLAP BAHÇE KÖPRÜ VAPUR ARABA METRO BİLET VALİZ TATİL DALGA NEFES BAKIŞ GÜLÜŞ YEMİN GÜVEN HUZUR SABIR CESUR GÜÇLÜ NAZİK KİBAR SICAK SERİN SOĞUK YAKIN DERİN BÜYÜK KÜÇÜK TEMİZ BEYAZ SİYAH YEŞİL PEMBE ALTIN GÜMÜŞ ELMAS YÜZÜK KOLYE BİLEK ÇANTA ŞAPKA CEKET KAZAK ÇİZME TOPUK ADRES AHLAK AKICI AKREP ALARM ALBÜM ALGIÇ ALKOL AMBAR ANLAM ANTİK APART ARAMA ARIZA ARŞİV ASKER ASTAR AŞAMA ATLAS AVİZE AYDIN AYLIK AYRIM AZİZİ BADEM BAGAJ BAKIR BAKLA BALON BAMYA BANKA BANYO BARAJ BARIŞ BASIN BASKI BATAK BAVUL BAYAT BAYIR BEBEK BECER BEDEL BEDEN BEKAR BEKÇİ BELGE BELKİ BELLİ BENCİ BEREK BESİN BESTE BEŞİK BEYİN BEZİR BİBER BİÇİM BİDON BİLGİ BİLİM BİNİŞ BİREY BİRİM BİTKİ BİTİŞ BLOKE BOMBA BORSA BOTAN BOYUT BOZUK BÖCEK BÖLGE BÖLÜM BUÇUK BUHAR BUHRN BUKET BURUN BUTİK BÜTÜN CADDE CAMİİ CANLI CEVAP CEVİZ CİHAZ CİLTİ CİNSİ CİVAR CÜMLE ÇABUK ÇADIR ÇAKIL ÇAKIR ÇALGI ÇAMUR ÇANAK ÇAPAK ÇARIK ÇARKI ÇARŞI ÇATIK ÇAVUŞ ÇAYIR ÇEKİÇ ÇELİK ÇEMEN ÇENEK ÇEPEL ÇEREZ ÇEŞİT ÇEŞME ÇETİN ÇEVİK ÇEVRE ÇEYİZ ÇIKIK ÇIKIN ÇIKMA ÇINAR ÇIRAK ÇİFTİ ÇİMEN ÇİNKO ÇİRKİ ÇİVİT ÇİZGİ ÇİZİK ÇOBAN ÇORAP ÇÖKEK ÇÖKÜŞ ÇÖMEZ ÇÖPLÜ ÇUKUR ÇUVAL".split(" ").filter(w=>w.length===5);
+const EN_WORDS="APPLE SMILE HEART LIGHT DREAM NIGHT MUSIC WATER HAPPY SWEET HOUSE CHAIR TABLE BREAD CLOUD BEACH OCEAN RIVER PLANT GREEN BLACK WHITE BROWN PEACH LEMON GRAPE MANGO PIZZA PASTA SALAD SUGAR HONEY CANDY DRINK GLASS PLATE SPOON KNIFE SHIRT DRESS SHOES WATCH PHONE CLOCK PAPER MOVIE STORY MAGIC ANGEL QUEEN CROWN WORLD EARTH SPACE STARS SUNNY RAINY WINDY SNOWY STORM FLAME SPARK SHINE GLOWS PEACE TRUST LAUGH DANCE PARTY GIFTS BIRTH YOUNG BRAVE SMART FUNNY QUIET CLEAN FRESH CHILL SLEEP AWAKE THINK SPEAK WRITE LEARN TEACH STUDY BUILD PAINT CLIMB DRIVE TRAIN PLANE HOTEL MONEY PRICE STORE FRUIT BERRY MELON OLIVE ONION TOAST CREAM SAUCE SPICE TIGER HORSE SHEEP MOUSE WHALE SHARK EAGLE SNAKE ZEBRA PANDA KOALA CAMEL OTTER PUPPY KITTY BIRDS TREES GRASS STONE METAL WOODS FIELD HILLS NORTH SOUTH VOICE SOUND NOISE COLOR SHAPE ROUND SHORT SMALL LARGE GREAT FIRST THIRD SEVEN EIGHT TODAY MONTH YEARS EARLY LATER NEVER OFTEN MAYBE TRULY READY LUCKY PROUD LOVED CLOSE".split(" ").filter(w=>w.length===5);
+let wordleLang="TR",wordleTarget="",wordleRow=0,wordleCol=0,wordleGrid=[],wordleOver=false;
+const KB_TR=["ERTYUIOPĞÜ","ASDFGHJKLŞİ","ZCVBNMÖÇ"];
+const KB_EN=["QWERTYUIOP","ASDFGHJKL","ZXCVBNM"];
+function setWordleLang(l){
+  wordleLang=l;
+  document.getElementById('wTabTR').classList.toggle('active',l==='TR');
+  document.getElementById('wTabEN').classList.toggle('active',l==='EN');
+  initWordle();
+}
+function initWordle(){
+  const pool=wordleLang==='TR'?TR_CLEAN:EN_WORDS;
+  wordleTarget=pool[Math.floor(Math.random()*pool.length)];
+  wordleRow=0;wordleCol=0;wordleOver=false;
+  wordleGrid=Array.from({length:6},()=>Array(5).fill(""));
+  document.getElementById('wordle-status').textContent=wordleLang==='TR'?"5 harfli Türkçe kelimeyi 6 denemede bul!":"Guess the 5-letter English word in 6 tries!";
+  document.getElementById('wordle-reward').innerHTML="";
+  const b=document.getElementById('wordle-board');b.innerHTML="";
+  for(let r=0;r<6;r++){const row=document.createElement('div');row.className='w-row';for(let c=0;c<5;c++){const cell=document.createElement('div');cell.className='w-cell';cell.id=`wc-${r}-${c}`;row.appendChild(cell);}b.appendChild(row);}
+  const kb=document.getElementById('wordle-kb');kb.innerHTML="";
+  (wordleLang==='TR'?KB_TR:KB_EN).forEach((l,idx)=>{
+    const r=document.createElement('div');r.className='kb-row';
+    if(idx===2)r.innerHTML+=`<button class="kb-key wide" onclick="wordleEnter()">GİR</button>`;
+    l.split('').forEach(ch=>r.innerHTML+=`<button class="kb-key" id="key-${ch}" onclick="wordleType('${ch}')">${ch}</button>`);
+    if(idx===2)r.innerHTML+=`<button class="kb-key wide" onclick="wordleBack()">⌫</button>`;
+    kb.appendChild(r);
+  });
+}
+function wordleType(ch){if(wordleOver||wordleCol>=5)return;wordleGrid[wordleRow][wordleCol]=ch;document.getElementById(`wc-${wordleRow}-${wordleCol}`).textContent=ch;wordleCol++;}
+function wordleBack(){if(wordleOver||wordleCol<=0)return;wordleCol--;wordleGrid[wordleRow][wordleCol]="";document.getElementById(`wc-${wordleRow}-${wordleCol}`).textContent="";}
+function wordleEnter(){
+  if(wordleOver||wordleCol<5)return;
+  const g=wordleGrid[wordleRow].join(""),t=wordleTarget.split(""),res=Array(5).fill("absent");
+  for(let i=0;i<5;i++)if(g[i]===t[i]){res[i]="correct";t[i]=null;}
+  for(let i=0;i<5;i++)if(res[i]!=="correct"&&t.includes(g[i])){res[i]="present";t[t.indexOf(g[i])]=null;}
+  for(let i=0;i<5;i++){document.getElementById(`wc-${wordleRow}-${i}`).classList.add(res[i]);const k=document.getElementById(`key-${g[i]}`);if(k&&!k.classList.contains('correct'))k.classList.add(res[i]);}
+  if(g===wordleTarget){wordleOver=true;document.getElementById('wordle-status').textContent=`🎉 Harika Doğa! Kelime: ${wordleTarget}`;document.getElementById('wordle-reward').innerHTML=renderRngReward('initWordle()');showPraise("Aferin kızım! Tekte çözdün resmen! 🟩💛");}
+  else if(wordleRow===5){wordleOver=true;document.getElementById('wordle-status').textContent=`Kelime: ${wordleTarget}`;document.getElementById('wordle-reward').innerHTML=renderRngReward('initWordle()');showPraise("Olsun bebeğim, ödülünü yine de kaptın 💛");}
+  else{wordleRow++;wordleCol=0;}
+}
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('view-wordle').classList.contains('hidden'))return;
+  if(e.key==='Enter')wordleEnter();else if(e.key==='Backspace')wordleBack();
+  else if(e.key.length===1){const u=e.key.toLocaleUpperCase(wordleLang==='TR'?'tr-TR':'en-US');if((wordleLang==='TR'?/^[ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ]$/:/^[A-Z]$/).test(u))wordleType(u);}
+});
+
+/* ===== 2. BLACKJACK (21) VS BOT ===== */
+let bjInitDone=false,bjChips=1000,bjBet=100,bjDeck=[],bjP=[],bjD=[],bjPhase="bet",bjWins=0,bjMsg="Bahsini seç ve kartları dağıt!";
+function initBJ(){bjInitDone=true;renderBJ();}
+function newDeck(){const s=["♠","♥","♦","♣"],v=["A","2","3","4","5","6","7","8","9","10","J","Q","K"],d=[];s.forEach(x=>v.forEach(y=>d.push({s:x,v:y,r:x==="♥"||x==="♦"})));return d.sort(()=>Math.random()-.5);}
+function bjVal(hand){let t=0,a=0;hand.forEach(c=>{if(c.v==="A"){a++;t+=11;}else if(["K","Q","J"].includes(c.v))t+=10;else t+=+c.v;});while(t>21&&a>0){t-=10;a--;}return t;}
+function bjDeal(bet){
+  if(bet>bjChips)bet=bjChips;if(bet<=0){bjChips=1000;bet=100;}
+  bjBet=bet;bjChips-=bjBet;bjDeck=newDeck();bjP=[bjDeck.pop(),bjDeck.pop()];bjD=[bjDeck.pop(),bjDeck.pop()];bjPhase="play";bjMsg="Hamleni seç: Kart Çek, Kal veya İkiye Katla!";
+  if(bjVal(bjP)===21){bjChips+=Math.floor(bjBet*2.5);bjWins++;bjPhase="end";bjMsg="🎉 BLACKJACK! 2.5x kazandın!";showPraise("Aferin bebeğim, 21'i yapıştırdın! 🃏💛");}
+  renderBJ();
+}
+function bjHit(){
+  if(bjPhase!=="play")return;bjP.push(bjDeck.pop());
+  if(bjVal(bjP)>21){bjPhase="end";bjMsg="💥 21'i geçtin (Bust)! Bot kazandı.";}
+  else if(bjVal(bjP)===21)bjStand();
+  renderBJ();
+}
+function bjDouble(){
+  if(bjPhase!=="play"||bjChips<bjBet)return;
+  bjChips-=bjBet;bjBet*=2;bjP.push(bjDeck.pop());
+  if(bjVal(bjP)>21){bjPhase="end";bjMsg="💥 İkiye katladın ama 21'i geçtin!";renderBJ();}
+  else bjStand();
+}
+function bjStand(){
+  if(bjPhase!=="play")return;
+  while(bjVal(bjD)<17)bjD.push(bjDeck.pop());
+  const pv=bjVal(bjP),dv=bjVal(bjD);bjPhase="end";
+  if(dv>21||pv>dv){bjChips+=bjBet*2;bjWins++;bjMsg=`🏆 Kazandın! (${pv} vs ${dv})`;showPraise("Aferin kızım, masayı topladın! 🃏✨");}
+  else if(pv===dv){bjChips+=bjBet;bjMsg=`🤝 Berabere (${pv} - ${dv}). Bahsin iade edildi.`;}
+  else bjMsg=`Bot kazandı (${dv} vs ${pv}). Bir sonraki elde alırsın!`;
+  renderBJ();
+}
+function renderBJ(){
+  document.getElementById('bj-chips').textContent=`💎 ${bjChips} Çip • Galibiyet: ${bjWins}`;
+  const cardHTML=(c,hid)=>hid?`<div class="bj-card back">🎂</div>`:`<div class="bj-card ${c.r?'red':''}"><div>${c.v}</div><div style="text-align:center;font-size:1.3rem">${c.s}</div><div style="text-align:right">${c.v}</div></div>`;
+  const dScore=bjPhase==="play"?bjVal([bjD[0]])+" + ?":(bjD.length?bjVal(bjD):0);
+  const pScore=bjP.length?bjVal(bjP):0;
+  let controls="";
+  if(bjPhase==="bet"||bjPhase==="end"){
+    controls=`<div class="action-row">${[50,100,250,500].map(x=>`<button class="sec-btn" onclick="bjDeal(${x})">🎲 ${x} Bahis</button>`).join('')}</div>`;
+  } else {
+    controls=`<div class="action-row"><button class="primary-btn" style="max-width:150px" onclick="bjHit()">➕ Kart Çek</button><button class="sec-btn" onclick="bjStand()">✋ Kal</button>${bjChips>=bjBet?`<button class="sec-btn" onclick="bjDouble()">⚡ İkiye Katla</button>`:''}</div>`;
+  }
+  const rew=bjWins>=3&&bjPhase==="end"?renderRngReward('bjWins=0;renderBJ()'):"";
+  document.getElementById('bj-body').innerHTML=`<div class="bj-table"><div style="font-size:.86rem;color:#c8f5e0">🤖 Krupiye Bot (${dScore})</div><div class="bj-cards">${bjD.map((c,i)=>cardHTML(c,bjPhase==="play"&&i===1)).join('')}</div><div style="margin:12px 0;font-weight:700;color:var(--gold)">${bjMsg}</div><div style="font-size:.86rem;color:#ffd6e4">👑 Doğa (${pScore})</div><div class="bj-cards">${bjP.map(c=>cardHTML(c,false)).join('')}</div>${controls}</div>${rew}`;
+}
+
+/* ===== 3. DOĞA BLOK (8x8 BLOCK BLAST) ===== */
+const SHAPES=[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[1,0],[1,1]],[[0,0],[0,1],[1,0]],[[0,0],[0,1],[0,2],[1,1]],[[0,0],[0,1],[1,1],[1,2]]];
+let blkBoard=[],blkTray=[],blkSel=0,blkScore=0,blkWon=false;
+function initBlock(){blkBoard=Array.from({length:8},()=>Array(8).fill(0));blkScore=0;blkWon=false;refillTray();renderBlock();}
+function refillTray(){blkTray=[0,1,2].map(()=>SHAPES[Math.floor(Math.random()*SHAPES.length)]);blkSel=0;}
+function canPlace(sh,r,c){return sh.every(([dr,dc])=>r+dr>=0&&r+dr<8&&c+dc>=0&&c+dc<8&&blkBoard[r+dr][c+dc]===0);}
+function placeBlock(r,c){
+  const sh=blkTray[blkSel];if(!sh||!canPlace(sh,r,c))return;
+  sh.forEach(([dr,dc])=>blkBoard[r+dr][c+dc]=1);blkScore+=sh.length*5;blkTray[blkSel]=null;
+  let cleared=0;const fullR=[],fullC=[];
+  for(let i=0;i<8;i++){if(blkBoard[i].every(v=>v))fullR.push(i);if(blkBoard.every(row=>row[i]))fullC.push(i);}
+  fullR.forEach(i=>{blkBoard[i]=Array(8).fill(0);cleared++;});
+  fullC.forEach(j=>{for(let i=0;i<8;i++)blkBoard[i][j]=0;cleared++;});
+  if(cleared){blkScore+=cleared*60;showPraise(`💥 ${cleared} Sıra Patlattın! Aferin Doğa!`);}
+  if(blkTray.every(x=>x===null))refillTray();
+  else blkSel=blkTray.findIndex(x=>x!==null);
+  if(blkScore>=300&&!blkWon){blkWon=true;showPraise("🧱 DOĞA Blok 300 puanı geçti! Sürpriz açıldı!");}
+  renderBlock();
+}
+function renderBlock(){
+  document.getElementById('blk-score').textContent=`Skor: ${blkScore} / 300`;
+  const g=document.getElementById('blk-grid');g.innerHTML="";
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    const d=document.createElement('div');d.className='blk-cell'+(blkBoard[r][c]?' filled':'');
+    d.onclick=()=>placeBlock(r,c);g.appendChild(d);
+  }
+  const t=document.getElementById('blk-tray');t.innerHTML="";
+  blkTray.forEach((sh,idx)=>{
+    if(!sh)return;
+    const maxR=Math.max(...sh.map(x=>x[0]))+1,maxC=Math.max(...sh.map(x=>x[1]))+1;
+    const box=document.createElement('div');box.className='blk-piece'+(idx===blkSel?' sel':'');
+    box.style.gridTemplateColumns=`repeat(${maxC},15px)`;box.onclick=()=>{blkSel=idx;renderBlock();};
+    for(let r=0;r<maxR;r++)for(let c=0;c<maxC;c++){
+      const has=sh.some(x=>x[0]===r&&x[1]===c);
+      const m=document.createElement('div');m.className='blk-mini';
+      m.style.background=has?'linear-gradient(135deg,#ff7aa2,#f6c453)':'transparent';
+      box.appendChild(m);
+    }
+    t.appendChild(box);
+  });
+  const anyMove=blkTray.some(sh=>{if(!sh)return false;for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(canPlace(sh,r,c))return true;return false;});
+  let rew="";
+  if(blkWon)rew=renderRngReward('initBlock()');
+  else if(!anyMove)rew=`<div class="fact-box" style="text-align:center">Hamle kalmadı! Skorun: <strong>${blkScore}</strong><br><button class="sec-btn" style="margin-top:8px" onclick="initBlock()">🔄 Tekrar Dene</button></div>`;
+  document.getElementById('blk-reward').innerHTML=rew;
+}
+
+/* ===== 4. FATİH & DOĞA YAPBOZU (ARTISTIC CANVAS + PHOTO UPLOAD) ===== */
+let puzSize=3,puzTiles=[],puzImgUrl="";
+function makeCoupleArt(){
+  const cv=document.createElement('canvas');cv.width=480;cv.height=480;const x=cv.getContext('2d');
+  const gr=x.createLinearGradient(0,0,0,480);gr.addColorStop(0,"#140d2e");gr.addColorStop(.55,"#3b1d5a");gr.addColorStop(1,"#ff7aa2");
+  x.fillStyle=gr;x.fillRect(0,0,480,480);
+  for(let i=0;i<55;i++){x.fillStyle="rgba(255,255,255,.85)";x.beginPath();x.arc((i*83)%470,(i*47)%250,(i%3)+1,0,7);x.fill();}
+  x.fillStyle="#f6c453";x.beginPath();x.arc(370,95,42,0,7);x.fill();
+  x.fillStyle="#211240";x.beginPath();x.arc(386,87,36,0,7);x.fill();
+  x.fillStyle="#120b24";x.fillRect(0,335,480,145);
+  // Galata & Mountains silhouette
+  x.beginPath();x.moveTo(0,335);x.lineTo(90,265);x.lineTo(180,335);x.fill();
+  x.fillRect(365,245,34,90);x.beginPath();x.moveTo(360,245);x.lineTo(382,200);x.lineTo(404,245);x.fill();
+  // Couple silhouettes holding hands
+  x.fillStyle="#090612";
+  x.beginPath();x.arc(215,275,18,0,7);x.fill();x.fillRect(200,295,30,65);
+  x.beginPath();x.arc(262,282,16,0,7);x.fill();x.beginPath();x.moveTo(262,298);x.lineTo(242,360);x.lineTo(282,360);x.fill();
+  x.fillStyle="#ffd766";x.font="bold 28px Segoe UI";x.textAlign="center";x.fillText("FATİH & DOĞA",240,415);
+  x.fillStyle="#ffe3ee";x.font="600 18px Segoe UI";x.fillText("Van ✦ İstanbul • 4 Aralık",240,446);
+  return cv.toDataURL();
+}
+function loadPuzzlePhoto(inp){if(!inp.files||!inp.files[0])return;puzImgUrl=URL.createObjectURL(inp.files[0]);initPuzzle(puzSize);}
+function initPuzzle(sz){
+  puzSize=sz;if(!puzImgUrl)puzImgUrl=makeCoupleArt();
+  const n=sz*sz;puzTiles=Array.from({length:n},(_,i)=>i);
+  // Solvable shuffle via valid moves
+  let empty=n-1;
+  for(let k=0;k<sz*45;k++){
+    const r=Math.floor(empty/sz),c=empty%sz,nb=[];
+    if(r>0)nb.push(empty-sz);if(r<sz-1)nb.push(empty+sz);if(c>0)nb.push(empty-1);if(c<sz-1)nb.push(empty+1);
+    const pick=nb[Math.floor(Math.random()*nb.length)];
+    [puzTiles[empty],puzTiles[pick]]=[puzTiles[pick],puzTiles[empty]];empty=pick;
+  }
+  document.getElementById('puz-reward').innerHTML="";renderPuzzle();
+}
+function clickPuz(idx){
+  const empty=puzTiles.indexOf(puzSize*puzSize-1);
+  const r1=Math.floor(idx/puzSize),c1=idx%puzSize,r2=Math.floor(empty/puzSize),c2=empty%puzSize;
+  if(Math.abs(r1-r2)+Math.abs(c1-c2)!==1)return;
+  [puzTiles[idx],puzTiles[empty]]=[puzTiles[empty],puzTiles[idx]];
+  renderPuzzle();
+  if(puzTiles.every((v,i)=>v===i)){document.getElementById('puz-reward').innerHTML=renderRngReward(`initPuzzle(${puzSize})`);showPraise("🧩 Yapbozu tamamladın bebeğim! Harikasın 💛");}
+}
+function renderPuzzle(){
+  const g=document.getElementById('puz-grid');g.style.gridTemplateColumns=`repeat(${puzSize},1fr)`;g.innerHTML="";
+  const max=puzSize*puzSize-1;
+  puzTiles.forEach((val,idx)=>{
+    const d=document.createElement('div');d.className='puz-tile'+(val===max?' empty':'');
+    if(val!==max){
+      const tr=Math.floor(val/puzSize),tc=val%puzSize;
+      d.style.backgroundImage=`url('${puzImgUrl}')`;
+      d.style.backgroundSize=`${puzSize*100}% ${puzSize*100}%`;
+      d.style.backgroundPosition=`${(tc/(puzSize-1))*100}% ${(tr/(puzSize-1))*100}%`;
+      d.textContent=val+1;d.onclick=()=>clickPuz(idx);
+    }
+    g.appendChild(d);
+  });
+}
+
+/* ===== 5. BIRTHDAY GLAM 2048 (SWIPE + ARROWS) ===== */
+const G2048_MAP={2:["🕯️","#3a2352"],4:["🧁","#542b6e"],8:["🎀","#8c2f6e"],16:["💄","#c43b79"],32:["💐","#e85d75"],64:["👠","#f28482"],128:["💍","#f6bd60"],256:["🎂","#f5a623"],512:["👑","#3ddc97"],1024:["💎","#54a0ff"],2048:["💖","#ff5c77"]};
+let g2048Board=[],g2048Score=0,g2048Won=false,tx0=0,ty0=0;
+function init2048(){g2048Board=Array.from({length:4},()=>Array(4).fill(0));g2048Score=0;g2048Won=false;spawn2048();spawn2048();document.getElementById('g2048-reward').innerHTML="";render2048();}
+function spawn2048(){const em=[];for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(!g2048Board[r][c])em.push([r,c]);if(em.length){const[r,c]=em[Math.floor(Math.random()*em.length)];g2048Board[r][c]=Math.random()<.9?2:4;}}
+function slideRow(row){let a=row.filter(v=>v);for(let i=0;i<a.length-1;i++)if(a[i]===a[i+1]){a[i]*=2;g2048Score+=a[i];a[i+1]=0;}a=a.filter(v=>v);while(a.length<4)a.push(0);return a;}
+function move2048(dir){
+  const prev=JSON.stringify(g2048Board);
+  if(dir==='left')for(let r=0;r<4;r++)g2048Board[r]=slideRow(g2048Board[r]);
+  if(dir==='right')for(let r=0;r<4;r++)g2048Board[r]=slideRow([...g2048Board[r]].reverse()).reverse();
+  if(dir==='up')for(let c=0;c<4;c++){const col=slideRow([0,1,2,3].map(r=>g2048Board[r][c]));for(let r=0;r<4;r++)g2048Board[r][c]=col[r];}
+  if(dir==='down')for(let c=0;c<4;c++){const col=slideRow([3,2,1,0].map(r=>g2048Board[r][c])).reverse();for(let r=0;r<4;r++)g2048Board[r][c]=col[r];}
+  if(JSON.stringify(g2048Board)!==prev){spawn2048();if(g2048Score>=512&&!g2048Won){g2048Won=true;document.getElementById('g2048-reward').innerHTML=renderRngReward('init2048()');showPraise("👑 Birthday Glam 2048'de 512 puanı geçtin!");}render2048();}
+}
+function render2048(){
+  document.getElementById('g2048-score').textContent=`Skor: ${g2048Score}`;
+  const g=document.getElementById('g2048-grid');g.innerHTML="";
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+    const v=g2048Board[r][c],d=document.createElement('div');d.className='g2048-cell';
+    if(v){const m=G2048_MAP[v]||["✨","#ff5c77"];d.style.background=m[1];d.innerHTML=`<div style="font-size:1.5rem">${m[0]}</div><div style="font-size:.72rem;opacity:.9">${v}</div>`;}
+    g.appendChild(d);
+  }
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const g=document.getElementById('g2048-grid');
+  g.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;},{passive:true});
+  g.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-tx0,dy=e.changedTouches[0].clientY-ty0;if(Math.abs(dx)<20&&Math.abs(dy)<20)return;move2048(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));},{passive:true});
+});
+document.addEventListener('keydown',e=>{if(document.getElementById('view-g2048').classList.contains('hidden'))return;if(e.key==='ArrowUp'){e.preventDefault();move2048('up');}if(e.key==='ArrowDown'){e.preventDefault();move2048('down');}if(e.key==='ArrowLeft'){e.preventDefault();move2048('left');}if(e.key==='ArrowRight'){e.preventDefault();move2048('right');}});
+
+/* ===== 6. GİRLİE HAFIZA KARTLARI ===== */
+const MEM_ICONS=["🎀","🥂","🎂","💐","💍","💄","🦋","🌙"];
+let memCards=[],memOpen=[],memDone=new Set(),memMoves=0,memLock=false;
+function initMemory(){memCards=[...MEM_ICONS,...MEM_ICONS].sort(()=>Math.random()-.5);memOpen=[];memDone=new Set();memMoves=0;memLock=false;document.getElementById('mem-reward').innerHTML="";renderMemory();}
+function flipMem(i){
+  if(memLock||memDone.has(i)||memOpen.includes(i))return;
+  memOpen.push(i);renderMemory();
+  if(memOpen.length===2){
+    memMoves++;memLock=true;
+    const[a,b]=memOpen;
+    if(memCards[a]===memCards[b]){memDone.add(a);memDone.add(b);memOpen=[];memLock=false;showPraise();if(memDone.size===16)document.getElementById('mem-reward').innerHTML=renderRngReward('initMemory()');renderMemory();}
+    else setTimeout(()=>{memOpen=[];memLock=false;renderMemory();},650);
+  }
+}
+function renderMemory(){
+  document.getElementById('mem-moves').textContent=`Hamle: ${memMoves}`;
+  document.getElementById('mem-grid').innerHTML=memCards.map((ic,i)=>{
+    const isO=memOpen.includes(i),isD=memDone.has(i);
+    return `<div class="mem-card ${isO?'open':''} ${isD?'done':''}" onclick="flipMem(${i})">${isO||isD?ic:'✨'}</div>`;
+  }).join('');
+}
+
+/* ===== 7. MEKSİKA AÇMAZI (24) ===== */
+const DILEMMAS=[
+  ["Kayboluş ve Dönüş","Bir gün gizemli şekilde ortadan kayboldum. 5 yıl benden iz bulunamadı, öldüğüm sanıldı. Sen yaralarını sarıp çok iyi biriyle evlendin. 6. yıl kapını çalıp geri döndüm. Ne yaparsın?","Yeni kurduğum hayatı ve eşimi yıkamam, geçmişle vedalaşırım","Yarım kalan hikaye ağır basar, tüm düzeni bozma pahasına sana dönerim","Sadakat şimdiki sözüne mi aittir, yoksa hiç bitmemiş ilk aşka mı?"],
+  ["Çocuk Çıkmazı","İlişkide her şey kusursuz ama 3. yılda netleşiyor ki biriniz kesinlikle çocuk istiyor, diğeriniz kesinlikle istemiyor. 2 yıl daha mutlu yaşayıp ayrılacağınızı bilerek devam eder misiniz, bugün mü bitirirsiniz?","Daha fazla bağlanıp yıkılmadan bugün dürüstçe bitiririm","O 2 güzel yılı yaşarım, belki zamanla birimizin fikri değişir","Temel yaşam hedeflerindeki uyumsuzluk yetişkin ilişkilerinin en zorlu eşiğidir."],
+  ["Kariyer vs. İlişki","Hayallerindeki kariyer fırsatı geldi ama 4 yıl başka bir kıtada yaşamanı gerektiriyor. Partnerin kesinlikle gelemiyor. Uzak mesafe riskini mi alırsın, kariyerden mi vazgeçersin?","Kariyerime giderim, gerçek bağ mesafeyi aşar","İnsan bir kez bulunur iş hep bulunur, burada kalırım","Bireysel gerçekleşme mi yoksa ortak düzen mi?"],
+  ["Acı Gerçek vs. Huzurlu Yalan","Partnerinin çok güvendiği biri hakkında, duyduğunda onu yıkacak ama bilmezse huzurla yaşayacağı bir gerçeği öğrendin. Söyler misin, ömür boyu saklar mısın?","Ne kadar acı olursa olsun gerçeği bilmeye hakkı var, söylerim","Onu boş yere yıkmak yerine bu yükü tek başıma taşır, saklarım","Korumacı suskunluk bir iyilik midir, yoksa karar hakkını elinden almak mı?"],
+  ["Finansal Denge","Evlendikten sonra biriniz diğerinin 10 katı kazanmaya başladı. Tüm parayı tek ortak havuzda mı toplarsınız, yoksa giderleri orantılı bölüp kişisel özgürlük mü bırakırsınız?","Evlilikte senin-benim olmaz, tek ortak havuz","Giderler orantılı bölünür ama herkesin kişisel finansal özgürlüğü kalır","Yetişkin çiftlerde en sık çatışma yaratan konulardan biri para yönetimi tarzıdır."],
+  ["Geçmişin Gölgeleri","Partnerinin seni tanımadan yıllar önce yaptığı ama bugün tamamen pişman olduğu çok ciddi bir hatayı yeni öğrendin. Bugünkü haline mi bakarsın, güvenin kalıcı olarak sarsılır mı?","İnsanlar değişir, beni ilgilendiren bugünkü karakteridir","Mantığım kabul etse bile içimdeki bakış açısı eskisi gibi olmaz","Geçmişteki hataların zaman aşımı süresi var mıdır?"],
+  ["Nozick — Experience Machine","Seni ömür boyu kusursuz mutluluk yaşatacak bir simülasyona bağlayabilirler; ama içeri girdiğinde bunun simülasyon olduğunu unutacaksın. Gerçek hayatın acılarıyla mı kalırsın, makineye mi bağlanırsın?","Gerçek hayatın acılarına rağmen uyanık kalırım","Mutluluk gerçek hissettirecekse makineye bağlanırım","Nozick, insanların sadece haz değil gerçek bağlar kurmak istediğini savundu."],
+  ["Parfit — Teletransporter","Mars'a 1 saniyede gitmeni sağlayan ışınlayıcı seni burada atomlarına ayırıp yok ediyor, Mars'ta tüm anılarınla birebir kopyanı yaratıyor. Biner misin?","Binerim, bilinç sürekliliği varsa o benim","Asla binmem, orijinal ben burada ölmüş olurum","Modern kimlik felsefesinde 'benlik nedir?' sorusunun en zorlu sınavıdır."],
+  ["Dark / Butterfly Effect","Geçmişteki en büyük pişmanlığını silecek tek seferlik zaman makinen var. Ama kelebek etkisiyle Fatih ile tanıştığın günün hiç yaşanmama ihtimali %15. Basar mısın?","Asla basmam, %15 bile çok büyük risk","Basarım, kader bizi yine buluşturur","Kaderci misin yoksa her şeyin küçük tesadüflere bağlı olduğuna mı inanıyorsun?"],
+  ["Zihin Okuma","24 saat birbirinizin aklından geçen her düşünceyi sansürsüz duyabileceksiniz; ama sonunda o gün duyduğunuz her şeyi unutacaksınız. Kabul eder misiniz?","Evet, o 24 saatlik tam şeffaflığı yaşamak isterim","Hayır, unutacaksak ne anlamı var hem biraz gizem iyidir","Sağlıklı bir zihinsel mahremiyet alanı ilişkide güveni artırır."],
+  ["Theseus'un Gemisi","Bir insanın yıllar içinde tüm hücreleri, fikirleri ve huyları değiştiyse, 10 yıl sonra hâlâ ilk aşık olduğun kişi midir yoksa yeni birine mi yeniden aşık olursun?","Aynı ruhtur, sadece evrimleşmiştir","Her dönem yeni versiyonuna tekrar aşık olursun","Antik Yunan'dan beri tartışılan 'değişim içinde aynılık' paradoksu."],
+  ["Öteki Taraf Açmazı","Geçmişte çok değer verdiğin biri yıllar sonra bambaşka bir kimlikle kapını çalsa ama gerçeği öğrenmek şu anki huzurunu riske atsa kapıyı açar mısın?","Merakıma yenilir, gerçeği öğrenmek için açarım","Huzurumu hiçbir geçmişe feda etmem, açmam","Merak mı daha baskın, yoksa kurduğun düzeni koruma içgüdüsü mü?"],
+  ["Tutuklu İkilemi","İkiniz de 'Paylaş' derseniz 100 bin TL alıyorsunuz. Biri 'Çal' diğeri 'Paylaş' derse çalan 500 bin TL, diğeri 0 alıyor. İkiniz de 'Çal' derseniz 0. Ne seçersin?","Kesinlikle Paylaş derim, ona güvenirim","Risk alıp Çal derim, sonra bölüşürüz","Tekrarlı oyunlarda iş birliği her zaman en yüksek ortak kazancı getirir."],
+  ["Lost 1. Sezon Açmazı","Issız bir adaya düşüyorsunuz. Adada kaldığınız sürece hiç yaşlanmayacaksınız ama dünyadan sonsuza dek kopacaksınız. Kurtarılmayı mı beklersiniz, kalır mısınız?","Adada kalır, zamansız bir hayat kurarız","Ne olursa olsun medeniyete dönmek isterim","Ölümsüzlük/gençlik mi, yoksa modern hayatın konforu mu?"],
+  ["Cehalet Peçesi","Yeni bir dünya kuruluyor ama zengin mi fakir mi doğacağını bilmeden kuralları senin yazman isteniyor. İlk kuralın ne olurdu?","Herkese eşit başlangıç ve temel yaşam garantisi","Yetenek ve emeğe göre sınırsız ödül sistemi","İnsanlar kendi çıkarlarını bilmediklerinde çok daha adil kurallar koyar."],
+  ["Geleceği Görme","10 yıl sonraki halinizin sadece 10 saniyelik sessiz bir videosunu izleme hakkın var. Gördüğün şey seni mutlu da edebilir, kafanı da karıştırabilir. İzler misin?","İzlerim, ne olursa olsun görmek isterim","İzlemem, sürprizi ve özgür irademi bozmak istemem","Geleceği kesin bilmek şimdiki anın büyüsünü azaltır."],
+  ["Trolley Problem","Sürücüsüz bir araba kaza yapmak üzere. Ya içindeki seni koruyup dışarıdaki 3 yayaya çarpacak, ya da seni feda edecek. Hangisini programlardın?","Dışarıdaki 3 kişiyi kurtarsın","Beni korusun, yoksa o arabayı kimse almaz","MIT araştırmasında insanlar başkası için '3 kişiyi kurtarsın', kendisi için 'beni korusun' dedi."],
+  ["Paralel Evren","Paralel evrendeki diğer 'sen' ile 1 saat kahve içme şansın var. O, senin hayatında vermediğin en büyük kararı vermiş. Buluşur musun?","Kesinlikle buluşurum, merakımdan çatlarım","Buluşmam, pişmanlık ya da kıyaslama yaratır","'Ya şöyle olsaydı?' sorusu seni motive mi eder yoksa yorar mı?"],
+  ["Gerçeklik Testi","Bir yabancı 'Tüm hayatın rüya, uyanmak için bu kırmızı hapı iç' dese ama uyandığında şu an sevdiğin kimse gerçekte yoksa içer misin?","İçmem, rüya bile olsa sevdiklerimle kalırım","İçerim, acı da olsa gerçeği seçerim","Hakikat ile mutluluk arasındaki kadim çatışma."],
+  ["Görünmezlik Yüzüğü","Kimsenin seni asla göremeyeceği ve yakalanma ihtimalinin sıfır olduğu bir yüzük bulsan, karakterin ve kuralların hiç değişmeden kalır mıydı?","Evet, kendime olan saygım değişmez","İllaki sınırları biraz zorlardım","İnsan cezadan korktuğu için mi iyidir, yoksa doğası gereği mi?"],
+  ["Uyku İptali","Ömrün boyunca hiç uyku ihtiyacı duymayacağın ve yorulmayacağın bir hap var; ama bir daha asla rüya göremeyeceksin. İçer misin?","İçerim, günde 8 saat ekstra ömür kazanırım","İçmem, rüyalar ve uyku huzuru vazgeçilmez","Zaman kazanmak mı, yoksa zihnin gece dinlenmesi mi?"],
+  ["Duygu Ayarı","Olumsuz duygularını %80 azaltan bir düğme var ama aynı oranda heyecan ve tutkun da %40 azalacak. Basar mısın?","Basmam, iniş çıkışlar hayatı hissettiriyor","Basarım, dingin ve sarsılmaz bir huzur isterim","Duygusal körelme acıyı azaltırken sevincin derinliğini de törpüler."],
+  ["Aile Sınırları","Ailenle partnerin arasında ciddi ve haklı/haksızın net olmadığı bir kriz çıktı. Her iki taraf da senden kendi yanında durmanı bekliyor. İlk tepkin ne olur?","Kendi aileme karşı bile olsa önce partnerimin yanında durur, sonra içeride konuşurum","Tarafsız kalıp iki tarafı da sakinleştirmeye çalışırım","Yetişkin ilişkilerinde 'çekirdek takım' bilinci uzun vadeli güvenin temelidir."],
+  ["İkinci Şans","Çok güvendiğin bir yakın arkadaşın sana ciddi bir yalan söyledi ama sonra tüm samimiyetiyle pişman olduğunu anlattı. İlişkiyi sıfırlayıp devam eder misin, mesafeyi kalıcı mı koyarsın?","Affederim ama o eski yakınlık ve güven bir daha asla tam dönmez","Gerçekten pişmansa herkese bir kez ikinci şans veririm","Affetmek ile tekrar güvenmek aynı şey midir?"]
+].map(x=>({src:x[0],q:x[1],a:x[2],b:x[3],note:x[4]}));
+let dilIdx=0,dilSeen=new Set([0]);
+function renderDilemma(){
+  const d=DILEMMAS[dilIdx];document.getElementById('dilemma-count').textContent=`${dilIdx+1} / ${DILEMMAS.length}`;
+  document.getElementById('dilemma-body').innerHTML=`<div class="dilemma-card"><div class="dilemma-source">📚 ${d.src}</div><div class="dilemma-text">${d.q}</div><div class="dilemma-choices"><button class="choice-card" onclick="pickDilemma(this)"><strong>A)</strong> ${d.a}</button><button class="choice-card" onclick="pickDilemma(this)"><strong>B)</strong> ${d.b}</button></div><div class="fact-box"><strong>🧠 Tartışma Notu:</strong> ${d.note}</div></div>${dilSeen.size>=8?renderRngReward(null):''}`;
+}
+function pickDilemma(btn){document.querySelectorAll('.choice-card').forEach(c=>c.classList.remove('picked'));btn.classList.add('picked');showPraise("Aferin bebeğim, şimdi Fatih'e bunu savunma zamanı! 🌶️");}
+function nextDilemma(seq){dilIdx=seq?(dilIdx+1)%DILEMMAS.length:Math.floor(Math.random()*DILEMMAS.length);dilSeen.add(dilIdx);renderDilemma();}
+
+/* ===== 8. SÖZCÜK AVI (36) ===== */
+const VOCAB_QUIZ=[
+  ["Geçmişe, eski güzel günlere duyulan tatlı-buruk özlem.","Nostalji","Melankoli","Ütopya",0],
+  ["İlk bakışta çelişkili görünen ama derinlemesine düşünüldüğünde gerçeklik barındıran durum.","Metafor","Paradoks","Katarsis",1],
+  ["Sanat veya derin duygu paylaşımı yoluyla ruhsal arınma ve rahatlama.","Empati","Sinestezi","Katarsis",2],
+  ["Bir duyunun uyarılmasının başka bir duyuyu tetiklemesi.","Sinestezi","Sezgi","Aforizma",0],
+  ["Gerçekleşmesi imkânsız görünen, kusursuz ve ideal yaşam tasarısı.","Distopya","Ütopya","Paradigma",1],
+  ["Mantıksal akıl yürütmeye gerek kalmadan bir şeyi doğrudan hissetme gücü.","Sezgi","İroni","Sentez",0],
+  ["Bir kavramı başka bir şeye benzeterek anlatan güçlü edebi ifade.","Metafor","Alegori","Tezat",0],
+  ["Az sözle derin ve düşündürücü bir gerçeği ifade eden özdeyiş.","Monolog","Aforizma","Diyalog",1],
+  ["Planlanmadan, rastlantı sonucu gerçekleşen hoş karşılaşma.","Serendipity","Deja Vu","Fatalizm",0],
+  ["Yağmur yağdıktan sonra topraktan yükselen huzur verici koku.","Petrikor","Eter","Ambiyans",0],
+  ["Ağaç yapraklarının arasından süzülen güneş ışığı huzmesi.","Komorebi","Kintsugi","Ikigai",0],
+  ["İnsanı sabah yataktan kaldıran yaşam amacı ve varoluş sebebi.","Ikigai","Nirvana","Stoa",0],
+  ["Tanımadığın her insanın da karmaşık bir hayat hikayesi olduğunu anlık fark etme hissi.","Sonder","Apathy","Euphoria",0],
+  ["Söylenen sözün tam tersini kastederek yapılan ince alay.","İroni","Hiciv","Kinaye",0],
+  ["Kendi kendini sorgulayan, iç dünyasına dönük derin düşünce hali.","İçebakış","Dışavurum","Retrospektif",0],
+  ["Bir olayın uyandırdığı yoğun coşku ve mutluluk hali.","Öfori (Euphoria)","Apati","Letarji",0],
+  ["Kelimelerin yetersiz kaldığı, tarifi imkânsız güzellik veya duygu.","İneffable","Ephemeral","Ethereal",0],
+  ["Çok kısa süren, geçici ama tam da bu yüzden çok kıymetli olan an.","Ephemeral","Ebedi","Statik",0],
+  ["İki zıt duyguyu aynı anda yoğun biçimde hissetme durumu.","Ambivalans","Monotoni","Empati",0],
+  ["Bir hikâyenin ortasından, en heyecanlı yerinden başlaması tekniği.","In Medias Res","Flashback","Prolog",0],
+  ["Bir kelimenin dilinin ucuna gelip hatırlanamaması hali.","Presque vu","Déjà vu","Jamais vu",0],
+  ["Çok iyi bildiğin bir kelimeyi anlık ilk kez görüyormuş gibi yabancı hissetme.","Jamais vu","Déjà vu","Fata Morgana",0],
+  ["Gerçekte var olmayan ama hayal gücüyle canlandırılan serap.","Fata Morgana","Dogma","Aksiyom",0],
+  ["İnsanların samimi sohbetten ve sıcak ortamdan aldığı keyif.","Hygge","Spleen","Ennui",0],
+  ["Uzak diyarlara, hiç gidilmemiş yerlere duyulan açıklanamaz özlem.","Fernweh","Heimweh","Wanderlust",0],
+  ["Sürekli yeni yerler keşfetme ve yola çıkma tutkusu.","Wanderlust","Klostrofobi","Agorafobi",0],
+  ["Geceyi ve karanlığın sessizliğini seven kişi.","Nyctophile","Heliophile","Bibliophile",0],
+  ["Kitapları ve kitap kokusunu tutkuyla seven kişi.","Bibliophile","Cinephile","Melophile",0],
+  ["Yağmurlu havaları ve yağmur sesini çok seven kişi.","Pluviophile","Astrophile","Selenophile",0],
+  ["Ay ışığını ve gece gökyüzündeki Ay'ı izlemeyi seven kişi.","Selenophile","Heliophile","Thalassophile",0],
+  ["Bir başkasının mutluluğuyla içten mutlu olma hali.","Mudita","Schadenfreude","Envy",0],
+  ["Zorluklar karşısında sarsılmayan içsel dayanıklılık.","Metanet (Stoicism)","Kırılganlık","Tereddüt",0],
+  ["Kendi kaderini sevme, başına gelen her şeyi kucaklama felsefesi.","Amor Fati","Carpe Diem","Tabula Rasa",0],
+  ["İki kişi arasında kelimelere gerek kalmadan kurulan derin uyum.","Rapport","Disonans","Kaos",0],
+  ["Doğadaki kusurları ve geçiciliği kabullenip onlarda güzellik bulma sanatı.","Wabi-Sabi","Barok","Minimalizm",0],
+  ["Bir cümlenin satır aralarından okunan gizli derin anlam.","Alt Metin (Subtext)","Dipnot","Önsöz",0]
+].map(x=>({def:x[0],opts:[x[1],x[2],x[3]],ans:x[4]}));
+let vocabIdx=0,vocabScore=0;
+function renderVocab(){
+  const b=document.getElementById('vocab-body');
+  if(vocabIdx>=VOCAB_QUIZ.length){b.innerHTML=renderRngReward('vocabIdx=0;vocabScore=0;document.getElementById("vocab-score").textContent="Skor: 0";renderVocab()');showPraise("Tüm sözcükleri bitirdin bebeğim! 📖✨");return;}
+  const it=VOCAB_QUIZ[vocabIdx];
+  b.innerHTML=`<div style="font-size:.82rem;color:var(--gold);margin-bottom:6px">Sözcük ${vocabIdx+1}/${VOCAB_QUIZ.length}</div><div class="dilemma-text">"${it.def}"</div><div class="options-grid">${it.opts.map((o,i)=>`<button class="opt-btn" id="vopt-${i}" onclick="answerVocab(${i})"><strong>${String.fromCharCode(65+i)})</strong> ${o}</button>`).join('')}</div><div class="action-row"><button id="vocab-next" class="sec-btn hidden" onclick="vocabIdx++;renderVocab()">Sonraki ➡️</button></div>`;
+}
+function answerVocab(i){
+  const it=VOCAB_QUIZ[vocabIdx];document.querySelectorAll('#vocab-body .opt-btn').forEach(b=>b.disabled=true);
+  if(i===it.ans){document.getElementById('vopt-'+i).classList.add('correct');vocabScore+=10;document.getElementById('vocab-score').textContent='Skor: '+vocabScore;showPraise("Aferin bebeğim, sözcük avcısı! 📖✨");}
+  else{document.getElementById('vopt-'+i).classList.add('wrong');document.getElementById('vopt-'+it.ans).classList.add('correct');showPraise("Olsun güzelim 💛");}
+  document.getElementById('vocab-next').classList.remove('hidden');
+}
+
+/* ===== 9. 64'LÜ TURNUVA AĞACI ===== */
+const mkB=(s,em)=>s.split("|").map(x=>{const[n,d]=x.split("~");return{emoji:em,name:n,desc:d||""};});
+const BRACKETS={
+  "Bizim Diziler & Efsane Çiftler (Son 64)":mkB("Jonas & Martha~Dark|Marshall & Lily~HIMYM (S1-3)|Ted & Robin~HIMYM (S1-3)|Sun & Jin~Lost (S1)|Charlie & Claire~Lost (S1)|Jack & Kate~Lost (S1)|Sawyer & Kate~Lost (S1)|Bella & Edward~Alacakaranlık 1-2|Bella & Jacob~Alacakaranlık 2|Evan & Kayleigh~Butterfly Effect|Süleyman & Hürrem~Muhteşem Yüzyıl|Odysseus & Penelope~The Odyssey|Emre & Yeşim~Kendime İyi Bak|Çetin & Ece~Öteki Taraf|Jamie & Aurelia~Love Actually|Fatih & Doğa~Love n Time 💛|Moritz & Doğa~Love n Time ✨|Karl & Alice~Love n Time|Ulrich & Katharina~Dark|Ulrich & Hannah~Dark|Mikkel & Hannah~Dark|Charlotte & Peter~Dark|Magnus & Franziska~Dark|Bartosz & Martha~Dark|Egon & Hannah~Dark|Noah & Elisabeth~Dark|Ted & Victoria~HIMYM (S1)|Ted & Stella~HIMYM (S3)|Barney & Robin~HIMYM|Sayid & Shannon~Lost (S1)|Rose & Bernard~Lost (S1)|Danielle & Robert~Lost (S1)|İbrahim & Hatice~Muhteşem Yüzyıl|Malkoçoğlu & Armin~Muhteşem Yüzyıl|Mark & Juliet~Love Actually|David & Natalie~Love Actually|Sam & Joanna~Love Actually|John & Judy~Love Actually|Carlisle & Esme~Alacakaranlık|Alice & Jasper~Alacakaranlık|Emmett & Rosalie~Alacakaranlık|Will & Elizabeth~Karayip Korsanları|Monica & Chandler~Friends|Ross & Rachel~Friends|Jim & Pam~The Office|Michael & Holly~The Office|Jake & Amy~Brooklyn 99|Jon Snow & Ygritte~Game of Thrones|Jack & Rose~Titanic|Noah & Allie~The Notebook|Jesse & Celine~Before Sunrise|Sebastian & Mia~La La Land|Elizabeth & Mr. Darcy~Pride & Prejudice|Joel & Clementine~Eternal Sunshine|Gomez & Morticia~Addams Family|Peter & MJ~Spider-Man|Aragorn & Arwen~LOTR|Neo & Trinity~The Matrix|Tony Stark & Pepper~Iron Man|Carl & Ellie~Up|Shrek & Fiona~Shrek|WALL-E & EVE~WALL-E|Hermione & Ron~Harry Potter|Tim & Mary~About Time","✨"),
+  "Türk Dizi & Sinema Çiftleri (Son 64)":mkB("Behlül & Bihter~Aşk-ı Memnu|Mecnun & Leyla~Leyla ile Mecnun|Ezel & Eyşan~Ezel|Poyraz & Ayşegül~Poyraz Karayel|Ömer & Defne~Kiralık Aşk|Emre & Yeşim~Kendime İyi Bak|Süleyman & Hürrem~Muhteşem Yüzyıl|Kuzey & Cemre~Kuzey Güney|Çetin & Ece~Öteki Taraf|Yaman & Mira~Medcezir|Ali & Selin~Güneşin Kızları|Kerem & Zeynep~Güneşi Beklerken|Cevdet & Azize~Vatanım Sensin|Leon & Hilal~Vatanım Sensin|Kemal & Nihan~Kara Sevda|Sarp & Melek~İçerde|Yamaç & Sena~Çukur|Mahir & Feride~Karadayı|Kurt Seyit & Şura~Kurt Seyit ve Şura|Aslı & Ferhat~Siyah Beyaz Aşk|Serkan & Eda~Sen Çal Kapımı|Can & Sanem~Erkenci Kuş|Sinan & Işık~Aşk 101|Kerem & Eda~Aşk 101|Ali & Eylül~Bi Küçük Eylül|Asya & İlyas~Selvi Boylum|Nalan & Hayri~Camdaki Kız|Ilgaz & Ceylin~Yargı|Fikret & İpek~İstanbullu Gelin|Faruk & Süreyya~İstanbullu Gelin|Kaya & Suna~Yalı Çapkını|Seyran & Ferit~Yalı Çapkını|Doğa & Fatih~Kızılcık Şerbeti|Kıvılcım & Ömer~Kızılcık Şerbeti|İsmail Abi & Şekerpare~Leyla ile Mecnun|Erdal Bakkal & Nurten~Leyla ile Mecnun|Ramiz Dayı & Selma~Ezel|Ali Kaptan & Cemile~Öyle Bir Geçer|Soner & Aylin~Öyle Bir Geçer|Mete & Nihal~Öyle Bir Geçer|Ferhunde & Şevket~Yaprak Dökümü|Oğuz & Leyla~Yaprak Dökümü|Adnan & Bihter~Aşk-ı Memnu|Behlül & Nihal~Aşk-ı Memnu|Polat & Elif~Kurtlar Vadisi|Memati & Gamze~Kurtlar Vadisi|Demir & Züleyha~Çukurova|Yılmaz & Züleyha~Çukurova|Tahir & Nefes~Karadeniz|Kuzey & Yıldız~Kuzey Yıldızı|Alper & Ada~Issız Adam|Özgür & Deniz~Aşk Tesadüfleri|Kuzey & Zeynep~Kuzey Güney|Miran & Reyyan~Hercai|Sancar & Nare~Sefirin Kızı|Barış & Füsun~Delibal|Umut & Ozan~Aşk Mantık|Esra & Ozan~Aşk Mantık|Gülru & Ömer~Güllerin Savaşı|Emir & Feriha~Feriha|Sinan & Pelin~Tatlı İntikam|Moritz & Doğa~Love n Time|Karl & Alice~Love n Time|Fatih & Doğa~Love n Time 💛","🎬"),
+  "Erkek Kombinleri (Son 64)":mkB("Old Money Bej Keten~Keten gömlek & kumaş|Siyah Deri Ceket~Siyah tişört & jean|Full Siyah Takım~Keskin gece şıklığı|Oversize Streetwear~Bol hoodie & kargo|Boğazlı Kazak & Kaban~Kış romantizmi|Smart Casual Blazer~Lacivert ceket & sneaker|Vintage Kot Ceket~90'lar nostaljisi|Minimalist Beyaz Tişört~Siyah pantolon|Kaşe Kaban & Atkı~Sonbahar İstanbul|Tüvit Yelek & Gömlek~Peaky Blinders|Yazlık Müslin Takım~Ferah sahil stili|Ekose Oduncu Gömlek~Grunge katmanlı|Süet Bomber Ceket~Chelsea bot uyumu|Polo Yaka & Chino~Temiz klasik|All-Black Techwear~Mat siyah|Lacivert Triko & Beyaz~Riviera şıklığı|Trençkot & Hoodie~Modern şehirli|Varsity Kolej Ceketi~Retro amerikan|Çizgili Gömlek & Kumaş~Ofis şıklığı|Haki Parka & Postal~Doğa ve kış|V Yaka Kazak & Gömlek~Dark Academia|Oversize Keten Gömlek~Sanat galerisi|Kürklü Yaka Kot Ceket~Soğuk hava|Gri Eşofman & Yelek~Pazar rahatlığı|Smokin & Papyon~Özel gece|Taba Süet Ceket~Sıcak sonbahar|Baggy Jean & Sweat~Dinamik|Kruvaze Ceket~Güçlü omuzlar|Desenli Kısa Gömlek~Yaz akşamı|Kargo Pantolon & Bot~Sokak uyumu|Krem Triko Hırka~Sıcak görünüm|Siyah Deri Trençkot~Matrix havası|Hakim Yaka Beyaz~Sade modern|Şişme Mont & Bere~Kar tatili|Retro Basketbol Sneaker~Sokak modası|Kahverengi Kadife Ceket~70'ler vintage|Mavi Oxford Gömlek~Joker klasik|Siyah Polo & Kumaş~Gece yemeği|Gri Uzun Yün Palto~Avrupa turu|Baskılı Rock Tişörtü~Konser kombini|Keten Şort & Loafer~Akdeniz stili|Bordo Gömlek & Siyah~İddialı akşam|Haki Shacket~Mevsim geçişi|Monokrom Krem~Açık tonlar|Siyah Boğazlı & Zincir~Minimalist|Eşofman & Uzun Kaban~Athleisure|Koyu İndigo Jean~Zamansız klasik|Kapüşonlu Deri Ceket~Spor & asi|İnce Kravat & Yelek~Klasik davet|Bej Trençkot & Siyah~Londra yağmuru|Zeytin Yeşili Kazak~Doğal tonlar|Güneş Gözlüğü & Keten~Tatil şıklığı|Ekose Uzun Kaban~Kış favorisi|Açık Mavi Takım~Gündüz daveti|Chelsea Bot & Dar Jean~Rockstar|Half-Zip Kazak~Old Money kış|Siyah Keten Gömlek~Yaz gecesi|Bol Jean & Gri Sweat~Günlük rahat|Bordo Kaşe Kaban~Asil|Beyaz Sneaker & Kumaş~Modern rahatlık|Kaşmir Atkı & Eldiven~Soğuk akşam|Pastel Sweatshirt~Yumuşak günlük|Breton Çizgili Tişört~Fransız esintisi|4 Aralık Özel Takımı~Doğum günü şıklığı","👔"),
+  "Kadın Kombinleri (Son 64)":mkB("Siyah Gece Elbisesi~Zarif ve göz alıcı|Trençkot & Uzun Çizme~Sonbahar/Kış ikonu|Old Money Zarafeti~Krem & inci detaylar|Deri Ceket & Jean~Cool ve zahmetsiz|Oversize Blazer & Kemer~Güçlü ve modern|Bordo Saten Elbise~Romantik akşam|Vintage Triko & Etek~Sıcak nostalji|Casual Chic~Günlük ama tarz|Beyaz Keten Elbise~Yaz esintisi|Süet Kaban & Kovboy Çizme~Bohem|Çiçekli Midi Elbise~Bahar pikniği|All-Black Minimalist~Siyah asaleti|Uzun Kaşe Kaban & Bere~Paris sokakları|Sırt Dekolteli İpek~Özel davet|Mom Jean & Crop~Genç ve enerjik|Boğazlı & Kalem Etek~Dark Academia|Şampanya Rengi Takım~Şık ve ışıltılı|Oversize Sweat & Tayt~Spor-şık|Tüvit Ceket & Mini Etek~Chanel esintisi|Kadife Gece Elbisesi~Kış daveti|Deri Pantolon & Beyaz~Keskin ve iddialı|Haki Tulum & Kemer~Pratik şıklık|Babet & İspanyol Paça~Fransız zarafeti|Kürklü Yaka Kaban~Kış kraliçesi|Mavi Çizgili & Şort~Sahil kombini|Kırmızı Midi Elbise~Unutulmaz gece|Kahverengi Monokrom~Sıcak çikolata|Anvelop Elbise~Zamansız klasik|Kısa Bomber & Kargo~Modern sokak|Krem Örgü Elbise~Yumuşak kış|Payetli Mini Elbise~Parti ışığı|Yelek & Bol Pantolon~Maskülen zarafet|Pastel Pembe Blazer~Taze feminen|Siyah Tulum & Altın~Zahmetsiz gece|Double Denim~90'lar ikonu|Ekose Atkı & Peluş~Kar tatili|Stiletto & Sigaret~Keskin şehir|Sarı Yazlık Elbise~Güneş enerjisi|Siyah Deri Trençkot~Sinematik gizem|İnci Küpeli Boğazlı~Audrey Hepburn|Dantel Siyah Elbise~Romantik gotik|Beyaz Sneaker & Midi~Rahat modern|Taba Süet Etek~Sonbahar kahvesi|Beyaz Takım Elbise~İddialı temizlik|Oversize Hırka & Mini~Katmanlı|Lacivert Saten Gömlek~Gece mavisi|Fiyonk Detaylı Bluz~Coquette|Güneş Gözlüğü & Kaftan~Tatil lüksü|Diz Üstü Çizme & Kazak~Kış akşamı|Zümrüt Yeşili Elbise~Asalet|Siyah Korse & Bol Jean~Gece çıkışı|Bej Şişme & Eşofman~Havaalanı|Viskon Uzun Etek~Bohem yaz|Gümüş Kokteyl Elbisesi~Işıltılı davet|Çizgili Oversize Takım~Modern patron|Lila Triko & Beyaz~Bahar tazeliği|Leopar Detay & Siyah~İddialı dokunuş|Kaşmir Panço & Jean~Sıcak lüks|Kırmızı Ruj & Beyaz Tişört~En etkili klasik|Turkuaz Pareo & Şapka~Akdeniz yazı|Siyah Mini & Çorap Çizme~Genç keskin|Krem Kaban & Altın Küpe~Kış zarafeti|Tül Detaylı Elbise~Masalsı görünüm|4 Aralık Doğum Günü Kızı~27. Yaş Yıldızı 💛","👗")
+};
+let curBracket=null,bRound=[],bNext=[],bMatch=0;
+function initBracketCats(){const k=Object.keys(BRACKETS);document.getElementById('bracket-cats').innerHTML=k.map(x=>`<button class="pill-btn ${curBracket===x?'active':''}" onclick="startBracket('${x}')">${x}</button>`).join('');if(!curBracket)startBracket(k[0]);}
+function startBracket(k){curBracket=k;document.querySelectorAll('#bracket-cats .pill-btn').forEach(b=>b.classList.toggle('active',b.textContent===k));bRound=[...BRACKETS[k]].sort(()=>Math.random()-.5);bNext=[];bMatch=0;renderBracket();}
+function renderBracket(){
+  const body=document.getElementById('bracket-body'),stages=[[64,"Son 64"],[32,"Son 32"],[16,"Son 16"],[8,"Çeyrek Final"],[4,"Yarı Final"],[2,"FİNAL"]];
+  document.getElementById('bracket-progress').innerHTML=stages.map(([n,l])=>`<span class="stage-pill ${bRound.length===n?'now':''}">${l}</span>`).join('');
+  if(bRound.length===1){const w=bRound[0];document.getElementById('bracket-stage').textContent="🏆 ŞAMPİYON!";body.innerHTML=`<div class="vs-card" style="border-color:var(--gold);max-width:420px;margin:0 auto 16px;cursor:default"><div class="vs-emoji">👑 ${w.emoji}</div><h4>${w.name}</h4><p>${w.desc}</p></div>${renderRngReward(`startBracket('${curBracket}')`)}`;showPraise("Şampiyon belli oldu bebeğim! 🏆✨");return;}
+  const sm={64:"Son 64",32:"Son 32",16:"Son 16",8:"Çeyrek Final",4:"Yarı Final",2:"FİNAL"};
+  document.getElementById('bracket-stage').textContent=`${sm[bRound.length]} (${bMatch/2+1}/${bRound.length/2})`;
+  const a=bRound[bMatch],b=bRound[bMatch+1];
+  body.innerHTML=`<div class="vs-grid"><div class="vs-card" onclick="pickBracket(0)"><div class="vs-emoji">${a.emoji}</div><h4>${a.name}</h4><p>${a.desc}</p></div><div class="vs-badge">VS</div><div class="vs-card" onclick="pickBracket(1)"><div class="vs-emoji">${b.emoji}</div><h4>${b.name}</h4><p>${b.desc}</p></div></div>`;
+}
+function pickBracket(s){bNext.push(bRound[bMatch+s]);bMatch+=2;showPraise();if(bMatch>=bRound.length){bRound=bNext;bNext=[];bMatch=0;}renderBracket();}
+
+/* ===== 10. YETİŞKİN FLAGS (32) ===== */
+const FLAGS=[
+  "Tartışma çıktığında çözüm aramak yerine günlerce pasif-agresif sessizliğe gömülmek.",
+  "Kendi finansal borçlarını veya harcama alışkanlıklarını uzun süre partnerinden gizlemek.",
+  "Eski sevgilisiyle 'sadece arkadaşız' diyerek duygusal sınırları belirsiz bir iletişim sürdürmek.",
+  "Hata yaptığında özür dilemek yerine 'sen çok hassassın' diyerek suçu karşıya atmak.",
+  "İlişki içindeki mahrem tartışmaları birebir arkadaş grubuna anlatıp onay aramak.",
+  "Partnerinin başarılarında içten sevinmek yerine gizliden rekabet hissetmek.",
+  "Kriz anlarında sakin kalıp 'önce nefes alalım, birlikte çözeriz' diyebilmek.",
+  "Partnerinin 'hayır' deme hakkına küsmeksizin saygı duymak.",
+  "İlişkinin başında aşırı ilgi gösterip, bağ kurulduğu an soğuyup geri çekilmek.",
+  "Ortak sorumluluklarda bilerek beceriksiz davranıp yükü sürekli karşıya yıkmak.",
+  "Gelecek planları konuşulunca konuyu sürekli şakaya vurup geçiştirmek.",
+  "Partnerinin zayıf anında paylaştığı sırrı sonraki bir tartışmada silah olarak kullanmak.",
+  "Yanlış yaptığını fark ettiğinde savunmaya geçmeden 'haklısın, seni kırdım' diyebilmek.",
+  "Kendi mutsuzluğunun tüm sorumluluğunu partnerinin omuzlarına yüklemek.",
+  "Sosyal medyada ilişkisini gizlerken karşı cinsten gelen ilgiye açık kapı bırakmak.",
+  "Zor konuları suçlayıcı değil 'ben diliyle' konuşabilmek.",
+  "Partnerini sürekli kendi anne-babasıyla veya eski ilişkileriyle kıyaslamak.",
+  "Kendi psikolojik yaralarının farkında olup gelişmeye açık olmak.",
+  "Öfkelendiğinde sesini yükseltip kapı çarpmak veya hakaret sınırına yaklaşmak.",
+  "Partnerinin yalnız kalma ihtiyacını 'beni sevmiyorsun' diye yorumlamak.",
+  "Verdiği sözleri tutamadığında bahane uydurmak yerine önceden haber verip telafi etmek.",
+  "Maddi cömertliği ileride bir güç veya minnet aracı olarak kullanmak.",
+  "Farklı hayat görüşlerini küçümsemeden dinleyebilmek.",
+  "Partnerinin görünümü hakkında 'şaka yollu' iğneleyici yorumlar yapmak.",
+  "Ailesinin partnerine yönelik sınır ihlallerine sessiz kalıp 'idare et' demek.",
+  "Zor bir dönemde şikayet etmeden omuz omuza durabilmek.",
+  "Her tartışmada 'o zaman ayrılalım' kartını tehdit olarak masaya sürmek.",
+  "Partnerinin telefonunu gizlice karıştırıp bunu 'güven sorunu' diye savunmak.",
+  "Kalabalık içinde partnerini küçük düşüren şakalar yapıp 'abartıyorsun' demek.",
+  "Uzun vadeli hedeflerde şeffaf bütçe ve ortak plan yapabilmek.",
+  "Geçmişte kapanmış ve özür dilenmiş bir konuyu her yeni kavgada tekrar açmak.",
+  "Ne kadar öfkeli olursa olsun saygı çizgisini ve 'biz aynı takımız' bilincini korumak."
+];
+let flagIdx=0;
+function renderFlag(){
+  if(flagIdx>=FLAGS.length){document.getElementById('flag-body').innerHTML=renderRngReward('flagIdx=0;renderFlag()');showPraise("Tüm Flag kartlarını tamamladın! 🚩✨");return;}
+  document.getElementById('flag-count').textContent=`${flagIdx+1} / ${FLAGS.length}`;
+  document.getElementById('flag-body').innerHTML=`<div class="dilemma-card" style="text-align:center"><div class="dilemma-text" style="margin-bottom:8px">"${FLAGS[flagIdx]}"</div><div class="flag-btns"><button class="flag-btn flag-green" onclick="pickFlag('Green Flag 💚')">💚 Green Flag</button><button class="flag-btn flag-beige" onclick="pickFlag('Beige Flag 🤎')">🤎 Beige Flag</button><button class="flag-btn flag-red" onclick="pickFlag('Red Flag 🚩')">🚩 Red Flag</button><button class="flag-btn flag-run" onclick="pickFlag('Kaç 🏃‍♀️')">🏃‍♀️ Kaç Arkana Bakma</button></div></div>`;
+}
+function pickFlag(l){showPraise(`Aferin bebeğim: ${l}`);flagIdx++;renderFlag();}
+
+/* ===== 11. BLIND 1-5 ===== */
+const BLIND_POOL=["Gece 03.00'te sahilde yürüyüp derin sohbet etmek","Yağmurlu günde battaniye altında dizi maratonu","Plansız başka şehre bilet almak","Mutfağı dağıtarak akşam yemeği yapmak","Hiç konuşmadan yan yana kitap/oyun keyfi","Lunaparkta çocuk gibi eğlenmek","Müzik açıp araba yolculuğuna çıkmak","Eski fotoğraflara bakıp gülmek","Sabah kahvaltısını deniz kenarında yapmak","Evde kokteyl hazırlayıp film gecesi","Yıldızların altında sabaha kadar konuşmak","İkinci el kitapçıları gezmek","Bütün gün pijamalarla evde tembellik","Kar yağarken sıcak çikolata içmek","Online oyunda takım olup rakipleri yenmek","El yazısıyla uzun mektuplar yazmak","Hiç bilmediğimiz bir müzeyi gezmek","Gece yarısı sokak lezzeti yemek","Birlikte puzzle yapıp çerçeveletmek","Gün batımında tepeden şehri izlemek"];
+let blindCards=[],blindSlots=[],blindCur=0;
+function initBlind(){blindCards=[...BLIND_POOL].sort(()=>Math.random()-.5).slice(0,5);blindSlots=Array(5).fill(null);blindCur=0;renderBlind();}
+function renderBlind(){
+  const b=document.getElementById('blind-body');
+  const top=blindCur<5?`<div class="dilemma-card" style="text-align:center;margin-bottom:14px"><div class="dilemma-source">Sıradaki Kart (${blindCur+1}/5)</div><div class="dilemma-text" style="margin:0">"${blindCards[blindCur]}"</div></div>`:renderRngReward('initBlind()');
+  if(blindCur===5)showPraise("Sıralama bitti bebeğim! 🎲✨");
+  b.innerHTML=top+`<div class="rank-slots">${blindSlots.map((v,i)=>`<div class="rank-slot ${v?'filled':''}" onclick="placeBlind(${i})"><div class="rank-num">${i+1}</div><div>${v||'<span style="color:var(--muted)">Boş — Yerleştirmek için tıkla</span>'}</div></div>`).join('')}</div>`;
+}
+function placeBlind(i){if(blindSlots[i]!==null||blindCur>=5)return;blindSlots[i]=blindCards[blindCur];blindCur++;showPraise();renderBlind();}
+
+/* ===== 12. FRP (6 DEV EVREN x 48 KARAR + GERÇEK HİKAYE SONLARI) ===== */
+const FRP_THEMES=[
+  {title:"⏳ Winden'in 33. Gecesi",tag:"Bilim Kurgu • 48 Karar",desc:"Yağmurlu bir Kasım gecesi ormanda 'Sic Mundus' yazılı demir kapı buluyorsun.",acts:["1. Perde: Demir Kapı","2. Perde: 1986","3. Perde: Saatçinin Sırrı","4. Perde: 2052 Harabeleri","5. Perde: Köken Dünyası"],
+   beats:["Ormandaki demir kapıdan alçak bir uğultu geliyor.","Tünel ikiye ayrılıyor: soldan 80'ler radyosu, sağdan saat sesi geliyor.","Yerde 1986 tarihli çamurlu bir okul kimliği buluyorsun.","Duvarda kendi el yazınla 'Geri dön' kazılı.","Çıkışta yağmur dinmiş; kasabadaki tüm arabalar 1986 model.","Sarı yağmurluklu bir genç sana şaşkınlıkla bakıyor.","Boş bir telefon kulübesi çalmaya başlıyor.","Saatçi Tannhaus'un vitrininde tanıdık bir cep saati duruyor.","Saatçinin arka odasından mavi bir ışık sızıyor.","Radyoda 4 Aralık 1986 tarihli kayıp ilanı geçiyor.","Bir yabancı 'Döngü 33 yılda bir kapanır' diye fısıldıyor.","Santralin deposunda siyah madde dolu metal variller var.","Kayıt defterinde soyadın 1953 sayfasında geçiyor.","Yeraltındaki sığınakta kırmızı iplerle soy ağacı çizili.","Eski bir teypte kendi sesin: 'Üçüncü dünyaya geçme.'","Yaşlı bir kadın eksik dişlili pirinç cihaz uzatıyor.","Kilisenin mahzeninde Sic Mundus toplantısına denk geliyorsun.","Lider 'Başlangıcı silersek hepimiz yok oluruz' diyor.","Mağarada 1953'e açılan üçüncü bir geçit beliriyor.","1953'te genç saatçi tam aradığın dişliyi işliyor.","Cihazı birleştirdiğinde odadaki saatler geriye dönüyor.","Işık patlamasıyla 2052 yılının yıkık Winden'ine düşüyorsun.","Santral kalıntısında havada karanlık bir küre dönüyor.","Köken dünyasında yağmurlu köprüde bir araba hızla yaklaşıyor."],
+   aOpts:["Cesurca içeri/ileri atıl","İpucu ve detayı incele","Kaderle yüzleş","Cihazı sonuna kadar aç"],bOpts:["Önce çevreyi gözlemle","Temkinli ve sessiz ilerle","Sevdiklerini korumaya odaklan","Zamanı dengeleyip kapat"],
+   ends:[{t:"✨ GERÇEK SON: DÖNGÜYÜ KIRAN MİMAR",p:"48 zorlu kararın sonunda köken dünyasındaki kazayı önleyerek 33 yıllık laneti sonsuza dek mühürledin. Winden'de güneş ilk kez yağmursuz doğdu; elindeki saat artık sadece geleceğe işliyor."},{t:"🌀 GERÇEK SON: ZAMANIN KORUYUCUSU",p:"Keskin zekânla döngüyü kontrol altına alan tek kişi oldun. Artık 1953, 1986 ve 2019 arasında sessizce yürüyen, sevdiklerini gölgelerden koruyan bir zaman gezginisin."},{t:"💛 GERÇEK SON: ŞİMDİKİ ANIN HUZURU",p:"Geçmişi kurcalamanın bedelini gördükten sonra tüm cihazları geride bıraktın. Yağmurun dindiği kafede hiçbir zaman makinesinin veremeyeceği gerçek huzuru seçtin."}]},
+  {title:"🏝️ Okyanusun Ortasındaki Ada",tag:"Hayatta Kalma • 48 Karar",desc:"Oceanic 815 düştü. Ormandaki metal kapağın ve adanın sırrını 48 kararla çöz.",acts:["1. Perde: Enkaz","2. Perde: Orman","3. Perde: Metal Kapak","4. Perde: Diğerleri","5. Perde: Kurtuluş"],
+   beats:["Uçak enkazı alevler içinde, sahilde panik hakim.","Gece ormandan mekanik ve ürpertici sesler geliyor.","Kumsalda kalmak mı, tatlı su için mağaralara taşınmak mı?","Ormanda dev bir kutup ayısıyla karşılaşıyorsun.","Telsizden 16 yıllık Fransızca yardım sinyali yakaladın.","Yolcu listesinde adı olmayan gizemli bir adam fark ettin.","Toprağa gömülü metal kapakta 4 8 15 16 23 42 yazıyor.","Uçurum kenarında sarmaşıklara takılı eski bir uçak var.","16 yıldır adada yaşayan Danielle seni 'Diğerleri'ne karşı uyarıyor.","Kara Kaya adlı korsan gemisinden dinamit alman gerekiyor.","Kara bir duman bulutu ağaçları devirerek yaklaşıyor.","Kapağı açtığında aşağıda 108 dakikalık geri sayım yapan bilgisayar var.","Sığınağın duvarında mor ışıkla beliren gizli harita çıkıyor.","Ufukta görünen tekne kurtarıcı değil, adadaki sırrı arıyor.","Kuzeyde kendi sığınağınızı izleyen İnci İstasyonu'nu buluyorsun.","Tepedeki sinyal kulesinde karıştırıcı çalışıyor.","Kargo gemisi dost değil; adanın koordinatlarını arıyor.","Gökyüzü mor renge bürünüyor, elektromanyetik anahtar dönmeli.","Ormanda eski bir denizaltı iskelesi keşfediyorsun.","Diğerleri'nin lideri seninle ateşkes görüşmek istiyor.","Denizaltının motorları çalışıyor, son 10 dakika!","İskelede fırtına patlıyor, halatlar kopmak üzere.","Açık denizde bir ticaret gemisi sizi fark ediyor.","Kurtarıldığınızda gazeteciler adanın sırrını soruyor."],
+   aOpts:["Risk alıp öne atıl","Gizemi sonuna kadar kurcala","Kendi planını uygula","Liderliği üstlen"],bOpts:["Önce ekibin güvenliğini sağla","İpuçlarını analiz et","Sakin kalıp pazarlık yap","Sırrı koruyarak ilerle"],
+   ends:[{t:"🚢 GERÇEK SON: ADADAN KURTULUŞ",p:"48 zorlu kararın ardından arkadaşlarını hayatta tuttun ve medeniyete döndün. Adanın sırrını saklama yemini ettiniz; artık her nefesin kıymetini bilerek özgür bir hayat yaşıyorsun."},{t:"🏝️ GERÇEK SON: ADANIN KORUYUCUSU",p:"Herkesi denizaltıyla eve gönderdin ama adanın dengesini korumak için geride kaldın. Artık tarihin en büyük sırrının tek bekçisisin."},{t:"🧭 GERÇEK SON: EFSANE LİDER",p:"Soğukkanlılığın sayesinde kimseyi geride bırakmadan tüm engelleri aştın. Adada kurduğunuz dostluk ömür boyu sürdü."}]},
+  {title:"🌃 İstanbul 2049: Neon Dedektif",tag:"Cyberpunk • 48 Karar",desc:"Yağmurlu Karaköy'de kayıp bir hafıza çekirdeğinin peşinde 48 hamlelik kovalamaca.",acts:["1. Perde: Karaköy","2. Perde: Şifreli Çip","3. Perde: Yeraltı","4. Perde: Levent Kulesi","5. Perde: Neon Şafak"],
+   beats:["Galata altında bir muhbir eline şifreli çip tutuşturup kaçıyor.","İki şirket drone'u ara sokağı tarıyor.","Çipte şehrin tüm hafıza yedeklerinin şifresi var.","Kapında polis değil, yıllardır görmediğin eski ortağın duruyor.","Boğaz hologramları kararıp senin yüzünü gösteriyor: ARANIYOR.","Kadıköy vapurunda siyah trençkotlu bir ajan seni izliyor.","Bilgi tüccarı çip için servet teklif ediyor.","Eski mühendis Moda'da terk edilmiş bir kitapçıda saklanıyor.","Çipte sevdiğin birinin silinmiş anıları da var.","Kitapçıya şirket askerleri baskın yapıyor!","Terk edilmiş metroda yeraltı isyancılarıyla karşılaşıyorsun.","Levent Kulesi bakım asansörü için yöneticinin kartı gerek.","Şirket davetinde CEO ile göz göze geliyorsun.","Çıkışta biyometrik taramayı aşman gerekiyor.","Levent Kulesi 90. katta lazer sensörleri koridoru kesmiş.","Ana sunucudaki yapay zeka seninle konuşuyor.","Ortağın ailesi rehin olduğu için silahını doğrultuyor.","Kuleye helikopterler yaklaşıyor, son 5 dakikan kaldı.","Veriyi tüm İstanbul hologramlarına yayınlama anı geldi.","Çatıda yağmur altında şirket şefiyle son yüzleşme!","İsyancıların hava aracı çatıya yaklaşıyor.","Şehir sokaklara dökülüp gerçeği kutluyor.","Yeni yönetimden Baş Danışmanlık teklifi geliyor.","2049 İstanbul'unun üzerinde ilk kez gerçek güneş doğuyor."],
+   aOpts:["Doğrudan hamle yap","Sistemi hackle / çöz","Veriyi şehre aç","Kendi kurallarınla bitir"],bOpts:["Gölgelerde saklanıp izle","Ortağını ve sivilleri koru","Pazarlık yapıp oyala","Özgür dedektif kal"],
+   ends:[{t:"⚡ GERÇEK SON: İSTANBUL 2049 EFSANESİ",p:"48 hamlede dev şirketin hafıza tekelini yıktın. Galata'dan Kadıköy'e tüm şehir gerçeğe uyandı; artık neon ışıkların altında özgür ve yenilmez bir dedektifsin."},{t:"💾 GERÇEK SON: HAFIZANIN MİMARI",p:"Zekân ve merhametinle hem çalınan anıları kurtardın hem şehri kaostan korudun. Yeraltı ağı özgür bir kütüphaneye dönüştü."},{t:"🌧️ GERÇEK SON: BOĞAZ'DA HUZUR",p:"Görevini tamamlayıp şöhreti reddettin. Boğaz kenarında kahveni yudumlarken kurtardığın şehrin ışıklarını gülümseyerek izliyorsun."}]},
+  {title:"🐉 Karanlık Ormanın Laneti",tag:"Fantastik • 48 Karar",desc:"Kuzey krallığının sisli sınırında 48 karar boyunca kadim büyü ve ejderhalarla yüzleş.",acts:["1. Perde: Sisli Sınır","2. Perde: Gümüş Köprü","3. Perde: Kadim Orman","4. Perde: Siyah Kristal","5. Perde: Işık Ormanı"],
+   beats:["Sisli patika Gümüş Köprü ve Fısıldayan Vadi'ye ayrılıyor.","Köprüde zırhlı bekçi ya korkunu ya kılıcını istiyor.","Vadide yaralı bir beyaz kurt görüyorsun.","Yaşlı handa tüccar lanetli bir harita satmak istiyor.","Hana giren muhafızlar bir kaçağı arıyor.","Terk edilmiş kulede eski bir büyü kitabı buluyorsun.","Nehir kayıkçısı geçiş için gerçek bir sırrını istiyor.","Gece kampına kayıp köyün hayaletleri yaklaşıyor.","Eski demirci Gümüş Hançer veya Meşe Asası sunuyor.","Dağ geçidinde dev bir taş golem yolu kapatmış.","Şelale arkasındaki elf harabelerinde yazıtlar parlıyor.","Haydut çetesi geçiş haracı istiyor.","Bataklıkta her yarayı iyileştiren mavi çiçek parlıyor.","Mağarada uyanan ejderha neden geldiğini soruyor.","Ejderha sana ateşten bir tılsım hediye ediyor.","Sisli gölün altında batık bir kale görünüyor.","Tapınak kapısında üç kadim bilmece taşı var.","İçerideki taş heykeller aslında lanetlenmiş şövalyelermiş.","Karanlık büyücü ortaklık teklif ediyor.","Büyücü gölge kurtlarını üzerine salıyor.","Siyah Kristal salonun ortasında nabız gibi atıyor.","Kristal en büyük hayalini gösterip seni kandırmaya çalışıyor.","Kristal parçalanırken ormana yüzyıllar sonra güneş doğuyor.","Kraliyet elçileri seni Kuzeyin Koruyucusu ilan etmek istiyor."],
+   aOpts:["Kılıcına ve cesaretine güven","Kadim bilgiyi çöz","Kristale doğrudan vur","Destanı zirvede bitir"],bOpts:["Merhamet ve dostluk seç","Tuzakları akılla aş","Dengeyi ve ışığı koru","Özgür gezgin olarak kal"],
+   ends:[{t:"☀️ GERÇEK SON: IŞIK ORMANININ EFSANESİ",p:"48 adım boyunca cesaretinle Siyah Kristal'i parçalayıp laneti bitirdin. Taş şövalyeler uyandı, ormana güneş doğdu ve adın ozanların şarkılarına yazıldı."},{t:"👑 GERÇEK SON: KUZEYİN BİLGE HÜKÜMDARI",p:"Zekânla her tuzağı aşıp krallığa adalet getirdin. Bilgeliğiyle tarihe yön veren efsanevi bir lidersin."},{t:"🐺 GERÇEK SON: ÖZGÜR GEZGİN",p:"Tahtları ve altınları geride bırakıp iyileştirdiğin beyaz kurtla güneşin yeni doğduğu topraklarda sonsuz bir yolculuğa çıktın."}]},
+  {title:"🚂 Gece Yarısı Ekspresi",tag:"Polisiye • 48 Karar",desc:"Kar fırtınasında mahsur kalan lüks trende kaybolan ünlü yazarın sırrını 48 hamlede çöz.",acts:["1. Perde: Kesinti","2. Perde: Şüpheliler","3. Perde: Yük Vagonu","4. Perde: Büyük Kurgu","5. Perde: Şafak"],
+   beats:["Elektrik 10 saniye kesildi; 4 numaradaki ünlü yazar yok, kırık cep saati var.","Saatin arkasında '03.15 - Yük Vagonu' kazılı.","Yemekli vagonda yazarın eski asistanı gergin oturuyor.","Kar fırtınası rayları tamamen kapatmış.","Gizemli bir kadın masada şifreli peçete bırakıyor.","Kondüktörün cebinden yazarın oda anahtarı düşüyor.","Yazarın odasındaki gizli bölmede sahte pasaportlar var.","İkinci kez ışıklar kesiliyor ve bir çığlık duyuluyor!","Elektrik panosunun yanında gümüş bir kol düğmesi var.","Doktor unvanlı yolcunun kol düğmesi eksik!","Yük vagonunun kapısı içeriden sürgülü.","Karanlıktan yazarın kendisi çıkıyor: 'Kimseye söyleme!'","Yazarın taslak kitabında 3 yolcunun gizli geçmişi yazıyor.","Yük vagonuna yaklaşan gizemli kadın aslında yazarın kızıymış.","Kızı babasının her şeyi sahte kurguladığını iddia ediyor.","Tren acil fren yapıyor, makinist bayıltılmış!","Salonda yolcular birbirini suçluyor.","Asistanın elinde yazarın kayıp el yazması var.","Asistan 'Bu kitabı aslında ben yazdım' diye itiraf ediyor.","Kırık saatin içinden yıllar önceki soygunun mikrofilmi çıkıyor.","Gerçek suçlu yemekli vagonda kapıyı kilitledi!","Uzun bir ikna sonrası suçlu teslim oluyor.","Kar fırtınası diniyor, kurtarma lokomotifi yaklaşıyor.","İstasyonda gazeteciler ve polis şefi seni bekliyor."],
+   aOpts:["Şüpheliyle hemen yüzleş","Kanıtları tek tek incele","Gerçeği herkesin önünde aç","Dedektif olarak devam et"],bOpts:["Sessizce gözlem yap","İfadelerdeki çelişkiyi bul","İnsan hikayesini koru","Bu geceyi romana dök"],
+   ends:[{t:"🔍 GERÇEK SON: KUSURSUZ DEDEKTİF",p:"48 ince hamleyle kimsenin göremediği detayları birleştirdin. Gerçek suçluyu yakaladın, kırgın baba-kızı barıştırdın ve ülkenin en efsanevi dedektifine dönüştün."},{t:"📖 GERÇEK SON: ÇOK SATAN ROMAN",p:"Trenden indikten sonra o geceki tüm psikolojik gerilimi kaleme aldın. Kitabın bir klasik oldu."},{t:"❄️ GERÇEK SON: SESSİZ ADALET",p:"Kameraları reddedip adaleti sessizce sağladın. İstasyondan kar taneleri altında yürürken cebinde sadece vicdanının huzuru vardı."}]},
+  {title:"🚗 Son Sığınak: 2038",tag:"Post-Apokaliptik • 48 Karar",desc:"Terk edilmiş otoyolda son yakıtınla kuzey limanındaki son gemiye 48 kararda ulaş.",acts:["1. Perde: Son 50 Km","2. Perde: Terk Edilmiş Şehir","3. Perde: Konvoy","4. Perde: Yıkık Köprü","5. Perde: Yeni Şafak"],
+   beats:["Depoda 50 km benzin var: Terk edilmiş hastane mi, radyo kulesi mi?","Hastane bodrumundan yardım sesi geliyor.","Radyo kulesinde yayın: 'Kuzey limanından son gemi şafakta kalkıyor.'","Yolda lastiği patlamış bir aile seni durduruyor.","Terk edilmiş benzinlikte kilitli bir yakıt tankı var.","Uzaktan bir konvoy toz kaldırarak yaklaşıyor.","Konvoy lideri yakıt karşılığı antibiyotik istiyor.","Gece soğuğu bastırdı, eski dağ evinde harita buluyorsun.","Kestirme yol heyelanla kapanmış.","Yol arkadaşın bileğini burktu.","Aynı limana giden başka bir gezgin grubuyla karşılaştın.","Eski markette son 3 konserve için başka bir grup geldi.","Gökyüzünde keşif helikopteri erzak bırakıyor.","Limana 20 km kala yıkılmak üzere olan asma köprü var.","Karşı kıyıda eski bir askeri kontrol noktası duruyor.","Telsizde geminin kalkışına 4 saat kaldığı anons ediliyor.","Yolda bir barikat aracını istiyor.","Yağmurda çamurlu yolda araç saplanmak üzere.","Limanın ışıkları uzaktan görünmeye başladı!","Gemi kaptanı motor arızası için yardım istiyor.","Makine dairesinde aşırı ısınan valfi kapatmalısın.","İskelede geride kalan küçük bir grup var.","Gemi açık denize açılıp yemyeşil el değmemiş bir adaya ulaşıyor.","Aylar sonra kurduğunuz kasabada yeni hayat başlıyor."],
+   aOpts:["Hızla risk alıp ilerle","Teknik çözüm üret","Herkesi kurtarmaya çalış","Yeni dünyanın öncüsü ol"],bOpts:["Kaynakları akıllıca koru","Önce çevreyi tart","Adil paylaşım ve düzen kur","Deniz kıyısında huzuru seç"],
+   ends:[{t:"🌅 GERÇEK SON: YENİ DÜNYANIN KURUCUSU",p:"48 zorlu karardan sonra son gemiyi kurtardın ve yeşil adada yeni bir medeniyetin temellerini attın. 2038'in küllerinden doğan vadinin en saygın kurucususun."},{t:"🚢 GERÇEK SON: UMUDUN KAPTANI",p:"Yeni gemiler inşa edip dünyanın dört bir yanındaki diğer kurtulanları aramaya çıktın."},{t:"🏡 GERÇEK SON: DENİZ KIYISINDA HUZUR",p:"Görevini tamamladın ve sevdiklerinle tepedeki küçük evine çekildin. Dalgaların sesi eşliğinde yeni bir hayat yaşıyorsun."}]}
+];
+function build48Steps(w){
+  const list=[];
+  w.beats.forEach((b,i)=>{
+    list.push([b,w.aOpts[i%4],w.bOpts[i%4],"c","z"]);
+    list.push([`Önceki hamlenin hemen ardından yeni bir gelişme yaşanıyor: ${b.split('.')[0]} bölgesinde gerilim yükseldi.`,w.aOpts[(i+1)%4]+" (Hızlı Karar)",w.bOpts[(i+2)%4]+" (Derin Hamle)","g","z"]);
+  });
+  return list;
+}
+let curFrp=null,frpSteps=[],frpStep=0,frpStats={c:0,z:0,g:0},frpLog=[];
+function showFrpMenu(){
+  curFrp=null;document.getElementById('frp-step-badge').classList.add('hidden');
+  document.getElementById('frp-body').innerHTML=`<p style="color:var(--muted);margin-bottom:14px">6 farklı evrenden birini seç. Her hikaye 48 karar sürer ve seçimlerine özel gerçek bir hikaye sonuyla biter!</p><div class="boxes-grid">${FRP_THEMES.map((w,i)=>`<button class="gift-box" onclick="startFrp(${i})"><span class="gift-tag">${w.tag}</span><h3>${w.title}</h3><p>${w.desc}</p></button>`).join('')}</div>`;
+}
+function startFrp(i){curFrp=FRP_THEMES[i];frpSteps=build48Steps(curFrp);frpStep=0;frpStats={c:0,z:0,g:0};frpLog=[];document.getElementById('frp-step-badge').classList.remove('hidden');renderFrp();}
+function renderFrp(){
+  const tot=frpSteps.length;
+  document.getElementById('frp-step-badge').textContent=`Tercih: ${Math.min(frpStep+1,tot)} / ${tot}`;
+  const hud=`<div class="frp-hud"><span class="frp-stat">🔥 Cesaret: ${frpStats.c}</span><span class="frp-stat">🧠 Zeka: ${frpStats.z}</span><span class="frp-stat">💛 Kalp: ${frpStats.g}</span></div>`;
+  const logH=frpLog.length?`<div class="frp-log"><strong>Son Kararların:</strong> ${frpLog.slice(-3).join(' → ')}</div>`:'';
+  if(frpStep>=tot){
+    const ei=frpStats.c>=frpStats.z&&frpStats.c>=frpStats.g?0:(frpStats.z>=frpStats.g?1:2);
+    const end=curFrp.ends[ei];
+    document.getElementById('frp-body').innerHTML=`<h3 style="color:var(--gold);margin-bottom:10px">${curFrp.title}</h3>${hud}${logH}<div class="frp-ending-box"><h3>${end.t}</h3><p>${end.p}</p><p style="font-size:.86rem;color:var(--muted)">Toplam ${tot} karar verdin. Farklı tercihlerle bu evrenin diğer sonlarını da görebilirsin.</p></div><div class="action-row"><button class="primary-btn" style="max-width:250px" onclick="showFrpMenu()">📚 Başka Evren Seç</button><button class="sec-btn" onclick="startFrp(FRP_THEMES.indexOf(curFrp))">🔄 Tekrar Oyna</button></div>`;
+    showPraise("Efsane bir FRP sonu yazdın bebeğim! ⚔️✨");return;
+  }
+  const act=curFrp.acts[Math.min(Math.floor(frpStep/10),4)],ev=frpSteps[frpStep];
+  document.getElementById('frp-body').innerHTML=`<h3 style="color:var(--gold);margin-bottom:4px">${curFrp.title}</h3><div style="font-size:.83rem;color:var(--pink);font-weight:700;margin-bottom:10px">${act}</div>${hud}${logH}<div class="frp-story">${ev[0]}</div><div class="dilemma-choices"><button class="choice-card" onclick="chooseFrp(0)"><strong>A)</strong> ${ev[1]}</button><button class="choice-card" onclick="chooseFrp(1)"><strong>B)</strong> ${ev[2]}</button></div>`;
+}
+function chooseFrp(s){const ev=frpSteps[frpStep];frpStats[s===0?ev[3]:ev[4]]++;frpLog.push(s===0?ev[1]:ev[2]);frpStep++;if(frpStep%5===0)showPraise();renderFrp();}
+
+/* ===== 13 & 14. KARAKTER KÖR SIRALAMA (1-10) & TIER LIST (LOVE N TIME + SADECE BİZİM EVREN) ===== */
+const MEDIA_POOL=[
+  "Fatih (Love n Time 💛)","Doğa (Love n Time 💛)","Moritz (Love n Time ✨)","Karl (Love n Time)","Alice (Love n Time)","Moritz & Doğa (Love n Time)","Fatih & Doğa (Love n Time)",
+  "Jonas Kahnwald (Dark)","Martha Nielsen (Dark)","Mikkel / Michael (Dark)","Ulrich Nielsen (Dark)","Katharina Nielsen (Dark)","Hannah Kahnwald (Dark)","Claudia Tiedemann (Dark)","Noah (Dark)","Adam (Dark)","Charlotte Doppler (Dark)","Elisabeth Doppler (Dark)","Magnus Nielsen (Dark)","Franziska Doppler (Dark)","Bartosz Tiedemann (Dark)","H.G. Tannhaus (Dark)","Egon Tiedemann (Dark)","Helge Doppler (Dark)","Jonas & Martha (Dark)",
+  "Jack Shephard (Lost S1)","Kate Austen (Lost S1)","Sawyer (Lost S1)","John Locke (Lost S1)","Hurley (Lost S1)","Sayid Jarrah (Lost S1)","Charlie Pace (Lost S1)","Claire Littleton (Lost S1)","Sun Kwon (Lost S1)","Jin Kwon (Lost S1)","Boone Carlyle (Lost S1)","Shannon Rutherford (Lost S1)","Michael Dawson (Lost S1)","Walt Lloyd (Lost S1)","Danielle Rousseau (Lost S1)","Sun & Jin (Lost S1)",
+  "Ted Mosby (HIMYM S1-3)","Marshall Eriksen (HIMYM S1-3)","Lily Aldrin (HIMYM S1-3)","Barney Stinson (HIMYM S1-3)","Robin Scherbatsky (HIMYM S1-3)","Victoria (HIMYM S1)","Stella Zinman (HIMYM S3)","Marshall & Lily (HIMYM)","Ted & Robin (HIMYM)",
+  "Edward Cullen (Alacakaranlık)","Bella Swan (Alacakaranlık)","Jacob Black (Alacakaranlık 2)","Alice Cullen (Alacakaranlık)","Carlisle Cullen (Alacakaranlık)","Charlie Swan (Alacakaranlık)",
+  "Evan Treborn (Butterfly Effect)","Kayleigh Miller (Butterfly Effect)",
+  "Hürrem Sultan (Muhteşem Yüzyıl)","Kanuni Sultan Süleyman (Muhteşem Yüzyıl)","Pargalı İbrahim (Muhteşem Yüzyıl)","Şehzade Mustafa (Muhteşem Yüzyıl)","Sümbül Ağa (Muhteşem Yüzyıl)","Malkoçoğlu Bali Bey (Muhteşem Yüzyıl)",
+  "Odysseus (The Odyssey)","Penelope (The Odyssey)",
+  "Jamie & Aurelia (Love Actually)","Mark & Juliet (Love Actually)","Başbakan David (Love Actually)",
+  "Emre & Yeşim (Kendime İyi Bak)","Çetin & Ece (Öteki Taraf)"
+];
+let b10Cards=[],b10Slots=[],b10Cur=0;
+function initBlind10(){b10Cards=[...MEDIA_POOL].sort(()=>Math.random()-.5).slice(0,10);b10Slots=Array(10).fill(null);b10Cur=0;renderBlind10();}
+function renderBlind10(){
+  const b=document.getElementById('blind10-body');
+  const top=b10Cur<10?`<div class="dilemma-card" style="text-align:center;margin-bottom:14px"><div class="dilemma-source">Karakter / Çift (${b10Cur+1}/10)</div><div class="dilemma-text" style="margin:0">"${b10Cards[b10Cur]}"</div></div>`:renderRngReward('initBlind10()');
+  if(b10Cur===10)showPraise("1-10 karakter sıralaması bitti! 🔟✨");
+  b.innerHTML=top+`<div class="rank-slots">${b10Slots.map((v,i)=>`<div class="rank-slot ${v?'filled':''}" onclick="placeBlind10(${i})"><div class="rank-num">${i+1}</div><div>${v||'<span style="color:var(--muted)">Boş — Buraya koymak için tıkla</span>'}</div></div>`).join('')}</div>`;
+}
+function placeBlind10(i){if(b10Slots[i]!==null||b10Cur>=10)return;b10Slots[i]=b10Cards[b10Cur];b10Cur++;showPraise();renderBlind10();}
+
+const TIERS=["S","A","B","C","D","F"];
+let tierQueue=[],tierPlaced={S:[],A:[],B:[],C:[],D:[],F:[]};
+function initTier(cnt){tierQueue=[...MEDIA_POOL].sort(()=>Math.random()-.5).slice(0,cnt||20);tierPlaced={S:[],A:[],B:[],C:[],D:[],F:[]};renderTier();}
+function renderTier(){
+  const b=document.getElementById('tier-body');
+  const top=tierQueue.length>0?`<div class="dilemma-card" style="text-align:center"><div class="dilemma-source">Kalan: ${tierQueue.length} — Hangi Katman?</div><div class="dilemma-text" style="margin-bottom:6px">${tierQueue[0]}</div><div class="tier-btns">${TIERS.map(t=>`<button class="tier-pick-btn t-${t}" onclick="assignTier('${t}')">${t}</button>`).join('')}</div></div>`:renderRngReward('initTier(20)');
+  if(tierQueue.length===0)showPraise("Tier List tamamlandı bebeğim! 📊💛");
+  b.innerHTML=top+`<div class="tier-board">${TIERS.map(t=>`<div class="tier-row"><div class="tier-label t-${t}">${t}</div><div class="tier-items">${tierPlaced[t].map(it=>`<span class="tier-chip">${it}</span>`).join('')}</div></div>`).join('')}</div>`;
+}
+function assignTier(t){if(!tierQueue.length)return;tierPlaced[t].push(tierQueue.shift());showPraise(`Aferin kızım: ${t}-Tier!`);renderTier();}
+/* ===== YENİ CHILL OYUNLAR: HIGH-LOW, TAROT, MAGIC 8-BALL ===== */
+let hlDeck=[],hlCur=null,hlStreak=0,hlMsg="Sıradaki kart açık karttan Yüksek mi Düşük mü?";
+const HL_NAMES={1:"A",11:"J",12:"Q",13:"K"};
+function hlLabel(v){return HL_NAMES[v]||v;}
+function initHiLow(){
+  const s=["♠","♥","♦","♣"];hlDeck=[];
+  s.forEach(x=>{for(let v=1;v<=13;v++)hlDeck.push({s:x,v,r:x==="♥"||x==="♦"});});
+  hlDeck.sort(()=>Math.random()-.5);
+  hlCur=hlDeck.pop();hlStreak=0;hlMsg="Sıradaki kart bu karttan Yüksek mi Düşük mü?";renderHiLow();
+}
+function guessHiLow(dir){
+  if(!hlDeck.length)return initHiLow();
+  const nxt=hlDeck.pop();
+  const win=(dir==='hi'&&nxt.v>=hlCur.v)||(dir==='lo'&&nxt.v<=hlCur.v);
+  if(win){hlStreak++;hlMsg=`Doğru bildin! (${hlLabel(hlCur.v)} → ${hlLabel(nxt.v)})`;if(hlStreak%3===0)showPraise();}
+  else{hlMsg=`Ah be! (${hlLabel(hlCur.v)} → ${hlLabel(nxt.v)}) Seri sıfırlandı, tekrar dene!`;hlStreak=0;}
+  hlCur=nxt;renderHiLow();
+}
+function renderHiLow(){
+  document.getElementById('hl-streak').textContent=`Seri: ${hlStreak} / 7`;
+  const c=hlCur,rew=hlStreak>=7?renderRngReward('initHiLow()'):"";
+  document.getElementById('hl-body').innerHTML=`
+    <div class="bj-table">
+      <div style="color:var(--gold);font-weight:700;margin-bottom:12px">${hlMsg}</div>
+      <div class="bj-cards"><div class="bj-card ${c.r?'red':''}" style="width:84px;height:118px;font-size:1.3rem"><div>${hlLabel(c.v)}</div><div style="text-align:center;font-size:1.8rem">${c.s}</div><div style="text-align:right">${hlLabel(c.v)}</div></div></div>
+      <div class="action-row" style="margin-top:16px">
+        <button class="primary-btn" style="max-width:155px" onclick="guessHiLow('hi')">⬆️ Daha Yüksek</button>
+        <button class="sec-btn" style="padding:14px 20px" onclick="guessHiLow('lo')">⬇️ Daha Düşük</button>
+      </div>
+      <div style="font-size:.78rem;color:var(--muted);margin-top:10px">Not: Eşit kart gelirse iki tahmin de doğru sayılır!</div>
+    </div>${rew}`;
+}
+
+const TAROT_CARDS=[
+  ["🌟 Yıldız Kartı","27. yaşında uzun süredir içinden geçirdiğin o dilek beklenmedik bir anda gerçeğe dönüşecek. Evren arkanda!"],
+  ["💛 Aşıklar Kartı","Aradaki şehirler ne olursa olsun, kalplerin aynı frekansta attığı çok güçlü bir bağın içindesin. Bu yıl bolca ortak anı yılı!"],
+  ["👑 İmparatoriçe Kartı","Kendine güvendiğin, ışığının en çok parladığı ve girdiğin her ortamda enerjinle iz bırakacağın bir dönem başlıyor."],
+  ["🌙 Ay & Sezgi Kartı","İç sesin bu yıl hiç yanılmayacak. Kalbinin 'evet' dediği her yol seni huzura çıkaracak."],
+  ["🥂 Kutlama Kartı","Yakın zamanda seni çok güldürecek, 'iyi ki bunu yaşadık' diyeceğin spontane bir buluşma ve kutlama görünüyor."],
+  ["🦋 Dönüşüm Kartı","Seni yoran ne varsa 26 yaşında geride kaldı. 27, hafiflik, yeni başlangıçlar ve tatlı sürprizler yılı olacak."]
+];
+let tarotPicked=null,tarotThree=[];
+function initTarot(){tarotThree=[...TAROT_CARDS].sort(()=>Math.random()-.5).slice(0,3);tarotPicked=null;renderTarot();}
+function pickTarot(i){if(tarotPicked!==null)return;tarotPicked=i;showPraise("✨ Kartın açıldı doğum günü kızı!");renderTarot();}
+function renderTarot(){
+  const res=tarotPicked!==null?`<div class="dilemma-card" style="text-align:center;margin-top:14px"><div class="dilemma-source">27. Yaş Mesajın</div><h3 style="color:var(--gold);margin-bottom:8px">${tarotThree[tarotPicked][0]}</h3><p>${tarotThree[tarotPicked][1]}</p></div>${renderRngReward('initTarot()')}`:"";
+  document.getElementById('tarot-body').innerHTML=`<p style="text-align:center;color:var(--muted);margin-bottom:14px">Gözlerini kapat, 27. yaşını düşün ve aşağıdaki 3 karttan birine dokun:</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:420px;margin:0 auto">${tarotThree.map((c,i)=>`<div onclick="pickTarot(${i})" style="aspect-ratio:2/3;border-radius:16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;text-align:center;border:2px solid ${tarotPicked===i?'var(--gold)':'var(--bd)'};background:${tarotPicked===i?'var(--gsoft)':'linear-gradient(145deg,rgba(255,122,162,.2),rgba(165,123,255,.22))'}"><div style="font-size:2rem">${tarotPicked===i?c[0].split(' ')[0]:'🌙'}</div><div style="font-size:.78rem;font-weight:700;margin-top:6px">${tarotPicked===i?c[0]:'Kart '+(i+1)}</div></div>`).join('')}</div>${res}`;
+}
+
+const M8_ANSWERS=["Kesinlikle EVET! 💛","Hiç şüphen olmasın, evet! ✨","Yıldızlar 'evet' diyor 🌟","Büyük ihtimalle evet 🥂","Şimdi değil ama çok yakında 💫","Fatih'e sor, o da evet diyecek 👑","Kesinlikle HAYIR, boş ver 🚫","Şu an akışına bırak, güzel şeyler yolda 🌸","Evet, hem de düşündüğünden bile güzel! 🎂"];
+let m8Text="Aklından bir soru tut ve küreye dokun...";
+function initMagic8(){m8Text="Aklından bir soru tut ve küreye dokun...";renderMagic8();}
+function shakeMagic8(){m8Text=M8_ANSWERS[Math.floor(Math.random()*M8_ANSWERS.length)];showPraise("🎱 Küre konuştu!");renderMagic8();}
+function renderMagic8(){
+  document.getElementById('magic8-body').innerHTML=`<div style="text-align:center;padding:10px 0"><div onclick="shakeMagic8()" style="width:230px;height:230px;margin:0 auto 16px;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 30% 30%,#3b2463,#090714 75%);border:3px solid var(--gold);box-shadow:0 0 35px rgba(165,123,255,.4);display:flex;align-items:center;justify-content:center;padding:24px;font-weight:800;font-size:1.05rem;color:#fff">${m8Text}</div><button class="primary-btn" style="max-width:240px" onclick="shakeMagic8()">🎱 Küreyi Salla</button></div>`;
+}
+</script>
+<script src="ekstra.js"></script>
+<script src="patch.js"></script>
+<script src="ekstra2.js"></script>
+<script src="patch2.js"></script>
+<script src="ekstra3.js"></script>
+<script src="patch3.js"></script>
+<script src="ek.js"></script>
+<script src="multi.js"></script>
+<script src="multipatch.js"></script>
+<script src="multipatchekstra.js"></script>
+</body>
+</html>
