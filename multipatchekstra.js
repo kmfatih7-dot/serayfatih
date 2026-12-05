@@ -2692,14 +2692,19 @@
         if(sw.state==='making'){sw.prog=Math.min(100,sw.prog+(100/ITEMS[sw.out].sec)*sec);if(sw.prog>=100){sw.state='ready';changed=true;}}
       });
     }
+    const shopParallelRate=sh=>{
+      const active=sh.q.filter(j=>j.prog<100).length;
+      return active<=1?1:(1/(1+(active-1)*0.15));
+    };
     Object.values(S.shops).forEach(sh=>{
       if(!sh.owned||!sh.q.length)return;
-      let rem=sec;
-      for(let i=0;i<sh.q.length&&rem>0;i++){
-        const j=sh.q[i];if(j.prog>=100)continue;
-        const dur=ITEMS[j.out].sec,need=((100-j.prog)/100)*dur;
-        if(rem>=need){j.prog=100;rem-=need;changed=true;}else{j.prog+=(rem/dur)*100;rem=0;}
-      }
+      const rate=shopParallelRate(sh);
+      sh.q.forEach(j=>{
+        if(j.prog>=100)return;
+        const dur=ITEMS[j.out].sec;
+        j.prog=Math.min(100,j.prog+((sec*rate)/dur)*100);
+        if(j.prog>=100)changed=true;
+      });
     });
     if(S.cafe.owned){
       let rem=sec;
@@ -2754,7 +2759,7 @@
       else if(k==='tree'){const tr=S.trees[+a];if(!tr||tr.dead)return;pct=tr.prog;txt=fmtSec(((100-tr.prog)/100)*ITEMS[tr.kind].sec);}
       else if(k==='anim'){const an=S.animals[+a];if(!an||an.state!=='making')return;pct=an.prog;txt=fmtSec(((100-an.prog)/100)*ITEMS[an.out].sec);}
       else if(k==='swan'){const sw=S.swans[+a];if(!sw||sw.state!=='making')return;pct=sw.prog;txt=fmtSec(((100-sw.prog)/100)*ITEMS[sw.out].sec);}
-      else if(k==='shop'){const sh=S.shops[a],j=sh&&sh.q[+b];if(!j)return;pct=j.prog;txt=fmtSec(((100-j.prog)/100)*ITEMS[j.out].sec);}
+      else if(k==='shop'){const sh=S.shops[a],j=sh&&sh.q[+b];if(!j)return;pct=j.prog;const act=sh.q.filter(x=>x.prog<100).length,rate=act<=1?1:(1/(1+(act-1)*0.15));txt=fmtSec((((100-j.prog)/100)*ITEMS[j.out].sec)/rate);}
       else if(k==='cafe'){const j=S.cafe.q[+a];if(!j)return;pct=j.prog;txt=fmtSec(((100-j.prog)/100)*ITEMS[j.out].sec);}
       else if(k==='guest'){const g=S.cafe.guests[+a];if(!g)return;pct=g.pat;}
       else if(k==='ven'){const j=S[a].q[+b];if(!j)return;pct=j.prog;txt=fmtSec(((100-j.prog)/100)*j.sec);}
@@ -3386,7 +3391,7 @@
           const j=sh.q[i];
           if(!j)slots.push(`<div class="hd-qslot">Boş</div>`);
           else if(j.prog>=100)slots.push(`<div class="hd-qslot done" onclick="HD3.collectJob('${def.id}',${i})">${ITEMS[j.out].ic} Al!</div>`);
-          else slots.push(`<div class="hd-qslot">${ITEMS[j.out].ic} <span data-hd-txt="shop:${def.id}:${i}">${fmtSec(((100-j.prog)/100)*ITEMS[j.out].sec)}</span><div class="hd-pbar" style="width:100%"><div data-hd-bar="shop:${def.id}:${i}" style="width:${Math.round(j.prog)}%"></div></div></div>`);
+          else{const act=sh.q.filter(x=>x.prog<100).length,rate=act<=1?1:(1/(1+(act-1)*0.15));slots.push(`<div class="hd-qslot">${ITEMS[j.out].ic} <span data-hd-txt="shop:${def.id}:${i}">${fmtSec((((100-j.prog)/100)*ITEMS[j.out].sec)/rate)}</span><div class="hd-pbar" style="width:100%"><div data-hd-bar="shop:${def.id}:${i}" style="width:${Math.round(j.prog)}%"></div></div></div>`);}
         }
         if(sh.slots<5)slots.push(`<div class="hd-qslot lock" onclick="HD3.addSlot('${def.id}')">+Slot (${sh.slots*3}💎)</div>`);
         const recs=def.recs.map((r,ri)=>{
