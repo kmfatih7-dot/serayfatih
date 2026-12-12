@@ -487,7 +487,11 @@
 
     /* YENİ SALON, MUTFAK, YATAK & BANYO EŞYALARI */
     {id:"console_tbl",cat:"salon",ic:"🏺",n:"Dresuar & Dekoratif Vazo",cost:8500,col:"#9c6644",colorable:1,e:15,f:10,c:14},
-    {id:"curtain",cat:"salon",ic:"🪟",n:"Tül & Fon Perde Takımı",cost:4500,col:"#d8cbb8",colorable:1,e:14,f:6,c:16},
+    {id:"curtain",cat:"salon",ic:"🪟",n:"Klasik Pileli Fon & Tül Perde (2.5m)",cost:4800,col:"#c4b5a2",colorable:1,e:16,f:6,c:18,isCurtain:1},
+    {id:"curtain_wide",cat:"salon",ic:"🏛️",n:"Geniş Panoramik Kornişli Perde (3.4m)",cost:6800,col:"#a89885",colorable:1,e:19,f:8,c:20,isCurtain:1},
+    {id:"curtain_tieback",cat:"salon",ic:"🎀",n:"Bağlamalı Romantik Fon Perde (2.5m)",cost:5600,col:"#d8a7a7",colorable:1,e:18,f:6,c:20,isCurtain:1},
+    {id:"curtain_zebra",cat:"salon",ic:"🦓",n:"Modern Zebra / Stor Perde (2.2m)",cost:4200,col:"#e6ddd0",colorable:1,e:15,f:10,c:14,isCurtain:1},
+    {id:"curtain_venetian",cat:"salon",ic:"🪵",n:"Ahşap Jaluzi Perde (2.2m)",cost:5200,col:"#9c6644",colorable:1,e:17,f:10,c:16,isCurtain:1},
     {id:"chandelier",cat:"salon",ic:"✨",n:"Kristal Avize / Tavan Lambası",cost:14000,col:"#d4a359",colorable:1,e:20,f:8,c:18,light:1},
     {id:"plant_monstera",cat:"salon",ic:"🪴",n:"Büyük Monstera Salon Çiçeği",cost:3500,col:"#3a5a40",colorable:1,e:14,f:4,c:16},
     {id:"wall_clock",cat:"salon",ic:"🕰️",n:"Modern Duvar Saati",cost:2800,col:"#18181b",colorable:1,e:10,f:6,c:10},
@@ -1207,12 +1211,91 @@
       addCyl(0.11,0.08,0.32,'#e6ddd0',-0.35,1.02,0,12);addSph(0.16,'#588157',-0.35,1.24,0);
       addBox(0.45,0.6,0.04,'#d4a359',0.25,1.35,-0.14,0.2,0.6);
     }else if(id==='curtain'){
-      /* PENCERE & CAM İLE TAM UYUMLU PERDE: Aynı (x,z) noktasına konunca camın hemen önünde (z=+0.18) sıfır çakışmayla durur! */
-      addCyl(0.025,0.025,2.65,'#18181b',0,2.54,0.20,8).rotation.z=Math.PI/2;
-      addBox(0.06,0.06,0.16,'#18181b',-1.22,2.54,0.12);addBox(0.06,0.06,0.16,'#18181b',1.22,2.54,0.12);
-      addBox(0.56,2.48,0.10,mainC,-0.98,1.28,0.22,0.92);addBox(0.56,2.48,0.10,mainC,0.98,1.28,0.22,0.92);
-      const sheer=new T.Mesh(new T.BoxGeometry(1.42,2.42,0.03),new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.38,roughness:0.95,depthWrite:false}));
-      sheer.position.set(0,1.28,0.16);sheer.renderOrder=2;g.add(sheer);
+      /* KLASİK PİLELİ FON & TÜL PERDE (2.5m) — Gerçekçi kıvrımlı kumaş pileleri, pirinç başlık & halkalar */
+      addCyl(0.022,0.022,2.72,'#18181b',0,2.54,0.22,10).rotation.z=Math.PI/2;
+      addSph(0.055,'#d4a359',-1.38,2.54,0.22);addSph(0.055,'#d4a359',1.38,2.54,0.22);
+      addBox(0.045,0.05,0.18,'#18181b',-1.22,2.54,0.13);addBox(0.045,0.05,0.18,'#18181b',1.22,2.54,0.13);
+      const addPleats=(startX,dir)=>{
+        for(let i=0;i<5;i++){
+          const px=startX+dir*i*0.115,pz=0.21+(i%2?0.045:-0.015);
+          const pl=addCyl(0.058,0.072,2.46,mainC,px,1.27,pz,8);
+          pl.material.roughness=0.92;
+          addCyl(0.032,0.032,0.022,'#d4a359',px,2.53,0.22,8).rotation.z=Math.PI/2;
+        }
+      };
+      addPleats(-1.24,1);addPleats(1.24,-1);
+      const shMat=new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.30,roughness:0.95,depthWrite:false});
+      const sheer=new T.Mesh(new T.BoxGeometry(1.52,2.44,0.025),shMat);
+      sheer.position.set(0,1.27,0.16);sheer.renderOrder=2;g.add(sheer);
+      for(let sx=-0.65;sx<=0.66;sx+=0.16){
+        const rib=new T.Mesh(new T.CylinderGeometry(0.022,0.026,2.42,6),shMat);
+        rib.position.set(sx,1.27,0.17);rib.renderOrder=2;g.add(rib);
+      }
+    }else if(id==='curtain_wide'){
+      /* GENİŞ PANORAMİK KORNİŞLİ PERDE (3.4m) — Kartonpiyer korniş kutusu + 6'lı lüks pileler */
+      addBox(3.56,0.14,0.22,'#f2ece1',0,2.58,0.20,0.85);
+      addBox(3.60,0.03,0.24,'#d8cbb8',0,2.51,0.20,0.75);
+      const addWidePleats=(startX,dir)=>{
+        for(let i=0;i<6;i++){
+          const px=startX+dir*i*0.11,pz=0.21+(i%2?0.05:-0.015);
+          const pl=addCyl(0.06,0.075,2.48,mainC,px,1.27,pz,8);
+          pl.material.roughness=0.92;
+        }
+      };
+      addWidePleats(-1.66,1);addWidePleats(1.66,-1);
+      const shMat=new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.28,roughness:0.95,depthWrite:false});
+      const sheer=new T.Mesh(new T.BoxGeometry(2.26,2.44,0.025),shMat);
+      sheer.position.set(0,1.27,0.16);sheer.renderOrder=2;g.add(sheer);
+      for(let sx=-1.0;sx<=1.01;sx+=0.2){
+        const rib=new T.Mesh(new T.CylinderGeometry(0.022,0.026,2.42,6),shMat);
+        rib.position.set(sx,1.27,0.17);rib.renderOrder=2;g.add(rib);
+      }
+    }else if(id==='curtain_tieback'){
+      /* BAĞLAMALI ROMANTİK FON PERDE (2.5m) — Belden altın kuşakla toplanmış zarif drapeler */
+      addCyl(0.022,0.022,2.72,'#d4a359',0,2.54,0.22,10).rotation.z=Math.PI/2;
+      addSph(0.055,'#d4a359',-1.38,2.54,0.22);addSph(0.055,'#d4a359',1.38,2.54,0.22);
+      addBox(0.045,0.05,0.18,'#d4a359',-1.22,2.54,0.13);addBox(0.045,0.05,0.18,'#d4a359',1.22,2.54,0.13);
+      [-1,1].forEach(side=>{
+        for(let i=0;i<3;i++){
+          const off=(i-1)*0.075,pz=0.21+(i===1?0.04:0);
+          const topP=addCyl(0.068,0.048,1.42,mainC,side*(0.96+off*0.5),1.82,pz,8);
+          topP.rotation.z=side*0.14;topP.material.roughness=0.92;
+          const botP=addCyl(0.048,0.088,1.12,mainC,side*(1.08+off*0.6),0.58,pz,8);
+          botP.rotation.z=-side*0.05;botP.material.roughness=0.92;
+        }
+        /* Altın bağlama kuşağı ve püskülü */
+        addCyl(0.115,0.115,0.08,'#d4a359',side*1.12,1.12,0.23,12);
+        addSph(0.045,'#e0b973',side*1.02,1.06,0.27);
+      });
+      const shMat=new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.28,roughness:0.95,depthWrite:false});
+      const sheer=new T.Mesh(new T.BoxGeometry(1.75,2.44,0.025),shMat);
+      sheer.position.set(0,1.27,0.15);sheer.renderOrder=2;g.add(sheer);
+    }else if(id==='curtain_zebra'){
+      /* MODERN ZEBRA / STOR PERDE (2.2m) — Alüminyum kaset + şeffaf/opak yatay şeritler + zincir */
+      addBox(2.26,0.12,0.12,'#cbd5e1',0,2.48,0.18,0.3,0.55);
+      addBox(2.24,0.05,0.06,'#94a3b8',0,0.82,0.18,0.3,0.5);
+      const meshMat=new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.24,roughness:0.9,depthWrite:false});
+      for(let i=0;i<9;i++){
+        const sy=2.34-i*0.18;
+        addBox(2.20,0.10,0.025,mainC,0,sy,0.18,0.88);
+        if(i<8){
+          const sh=new T.Mesh(new T.BoxGeometry(2.20,0.08,0.015),meshMat);
+          sh.position.set(0,sy-0.09,0.18);sh.renderOrder=2;g.add(sh);
+        }
+      }
+      /* Yan çekme zinciri */
+      addCyl(0.008,0.008,1.35,'#94a3b8',1.10,1.76,0.20,6);
+      addCyl(0.02,0.015,0.08,'#cbd5e1',1.10,1.08,0.20,8);
+    }else if(id==='curtain_venetian'){
+      /* AHŞAP JALUZİ PERDE (2.2m) — Açılı gerçek ahşap lameller, dikey şeritler ve çevirme çubuğu */
+      addBox(2.26,0.10,0.11,mainC,0,2.46,0.18,0.65);
+      addBox(2.24,0.05,0.08,mainC,0,0.80,0.18,0.65);
+      for(let i=0;i<14;i++){
+        const slat=addBox(2.20,0.018,0.065,mainC,0,2.34-i*0.11,0.18,0.62);
+        slat.rotation.x=0.42;
+      }
+      [-0.68,0.68].forEach(tx=>addBox(0.032,1.62,0.072,'#334155',tx,1.62,0.18,0.85));
+      addCyl(0.01,0.01,1.1,'#e6ddd0',-1.06,1.88,0.22,6);
     }else if(id==='chandelier'){
       addCyl(0.025,0.025,0.55,mainC,0,2.35,0,8);
       const ring=new T.Mesh(new T.TorusGeometry(0.45,0.04,8,20),mat(mainC,0.2,0.75));ring.rotation.x=Math.PI/2;ring.position.y=2.05;g.add(ring);
@@ -1655,11 +1738,14 @@
       if(gridHelper)gridHelper.visible=false;
       if(mode==='drag'&&dragUid){
         const m=meshByUid.get(dragUid);if(m)m.position.y=0;
-        const fd=getFD(),it=fd&&fd.items.find(x=>x.uid===dragUid);
-        const catIt=it&&CATALOG.find(z=>z.id===it.id);
-        if(catIt&&catIt.isWin)rebuild3DScene();
-        else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
-        save();
+        if(!moved&&undoStack.length){undoStack.pop();refreshUIOnly();}
+        else{
+          const fd=getFD(),it=fd&&fd.items.find(x=>x.uid===dragUid);
+          const catIt=it&&CATALOG.find(z=>z.id===it.id);
+          if(catIt&&catIt.isWin)rebuild3DScene();
+          else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
+          save();
+        }
       }else if(mode==='orbit'&&!moved&&selectedUid){
         selectedUid=null;updateSelectionRing();refreshUIOnly();
       }
@@ -1996,6 +2082,7 @@
       if(!P||!selectedUid)return;
       const fd=getFD(),it=fd.items.find(x=>x.uid===selectedUid),m=meshByUid.get(selectedUid);
       if(!it||!m)return;
+      pushUndo();
       const step=snapStep;
       const isG=(curFloor===0&&fd.garden);
       const minX=isG?-18.5:(-ROOM_W/2-3.2),maxX=isG?18.5:(ROOM_W/2+3.2);
@@ -2006,7 +2093,7 @@
       const catIt=CATALOG.find(z=>z.id===it.id);
       if(catIt&&catIt.isWin)rebuild3DScene();
       else{updateSelectionRing();if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
-      save();
+      save();refreshUIOnly();
     },
     addPresetRoom:function(prId){
       if(!P)return;
@@ -2045,12 +2132,13 @@
       const isGarden=f.cat==='bahce'&&curFloor===0&&fd.garden;
       const isBalc=Boolean(f.isBalcony);
       const sx=(Math.floor(Math.random()*7)-3)*1.0;
-      const sz=isGarden?(f.id==='car_modern'||f.id==='street_lamp'?16.2:10.0):(isBalc?(ROOM_D/2+1.0):(f.isWin?(-ROOM_D/2):(Math.floor(Math.random()*5)-2)*1.0));
+      const sz=isGarden?(f.id==='car_modern'||f.id==='street_lamp'?16.2:10.0):(isBalc?(ROOM_D/2+1.0):((f.isWin||f.isCurtain)?(-ROOM_D/2):(Math.floor(Math.random()*5)-2)*1.0));
       fd.items.push({uid,id:f.id,x:sx,z:sz,rot:0,col:f.col});
       selectedUid=uid;
       if(!P.free)P.spent+=f.cost;
       if(f.cat==='sinema')comment=`🎬 Fatih: 'Sinema odamız efsane oluyor! Gece modunu açıp perdeye bak!'`;
       else if(f.isWin)comment=`🪟 Doğa: 'Camı koyduk — kamerayı dışarıya çevirince içerisi net görünüyor!'`;
+      else if(f.isCurtain)comment=`🎀 Doğa: 'Perdeyi doğrudan pencerenin üstüne sürükle — camla sıfır çakışmayla oturuyor!'`;
       else if(f.isStair)comment=`🪜 Fatih: 'Merdiveni seçip "Merdivenden Kat Çık" tuşuna basabilirsin!'`;
       else if(f.cat==='aile')comment=`💛 Doğa: 'Minyatür ailemiz ve patili dostlarımızla ev şenlendi!'`;
       else praise(`✨ ${f.n} eklendi — 3D zeminde sürükleyip 36+ renkten seçebilirsin!`);
@@ -2064,7 +2152,7 @@
       const catIt=CATALOG.find(z=>z.id===it.id);
       if(catIt&&catIt.isWin)rebuild3DScene();
       else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
-      save();
+      save();refreshUIOnly();
     },
     colSel:function(c){
       if(!P||!selectedUid)return;
