@@ -474,7 +474,13 @@
     {id:"win_std",cat:"yapi",ic:"🪟",n:"Klasik Çift Kanat Pencere (2m)",cost:5500,col:"#4a3728",colorable:1,e:14,f:12,c:14,isWin:1,winW:2.0},
     {id:"win_arch",cat:"yapi",ic:"🏛️",n:"Kemerli Estetik Pencere (2m)",cost:7000,col:"#334155",colorable:1,e:18,f:12,c:16,isWin:1,winW:2.0},
     {id:"win_bay",cat:"yapi",ic:"🪟",n:"Cumbalı / Çıkmalı Pencere (3m)",cost:9500,col:"#f2ece1",colorable:1,e:20,f:14,c:18,isWin:1,winW:3.0},
-    {id:"win_floor",cat:"yapi",ic:"🪟",n:"Yerden Tavana Boy Cam (2.4m)",cost:8000,col:"#18181b",colorable:1,e:18,f:14,c:14,isWin:1,winW:2.4},
+    {id:"win_floor",cat:"yapi",ic:"🪟",n:"Yerden Tavana Boy Cam (2.4m)",cost:8000,col:"#18181b",colorable:1,e:18,f:14,c:14,isWin:1,winW:2.4,winSill:0,winHead:2.68},
+    {id:"win_french",cat:"yapi",ic:"🇫🇷",n:"Fransız Kareli Balkon Camı (2.2m)",cost:8500,col:"#faf8f5",colorable:1,e:20,f:14,c:18,isWin:1,winW:2.2,winSill:0,winHead:2.68},
+    {id:"win_loft",cat:"yapi",ic:"🏢",n:"Loft Siyah Kareli Pencere (2.2m)",cost:6800,col:"#18181b",colorable:1,e:18,f:12,c:16,isWin:1,winW:2.2,winSill:0.78,winHead:2.46},
+    {id:"win_wide3",cat:"yapi",ic:"🖼️",n:"Geniş 3 Kanat Salon Penceresi (3.2m)",cost:9200,col:"#4a3728",colorable:1,e:20,f:14,c:18,isWin:1,winW:3.2,winSill:0.75,winHead:2.46},
+    {id:"win_slide3",cat:"yapi",ic:"🚪",n:"Geniş 3'lü Sürgülü Teras Camı (3.2m)",cost:11500,col:"#334155",colorable:1,e:22,f:18,c:18,isWin:1,winW:3.2,winSill:0,winHead:2.68},
+    {id:"win_shutter",cat:"yapi",ic:"🌿",n:"Panjurlu & Çiçekli Ege Penceresi (2.2m)",cost:7800,col:"#5c7d99",colorable:1,e:20,f:12,c:20,isWin:1,winW:2.2,winSill:0.78,winHead:2.44},
+    {id:"win_round",cat:"yapi",ic:"⭕",n:"Yuvarlak Mimari Pencere (1.8m)",cost:6500,col:"#334155",colorable:1,e:18,f:10,c:16,isWin:1,winW:1.8,winSill:0.76,winHead:2.46},
 
     /* BALKON & TERAS MODÜLLERİ (ÜST KATLARDA DIŞARIYA ÇIKABİLİR!) */
     {id:"balcony_deck",cat:"balkon",ic:"🏙️",n:"Cam Korkuluklu Balkon (4×2m)",cost:18000,col:"#b08968",colorable:1,e:20,f:16,c:20,isBalcony:1},
@@ -1157,19 +1163,75 @@
       const glTop=new T.Mesh(new T.CircleGeometry(0.84,16,0,Math.PI),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,side:T.DoubleSide,depthWrite:false}));
       glTop.position.set(0,1.68,0);g.add(glTop);
     }else if(id==='win_bay'){
-      /* CUMBALI / ÇIKMALI PENCERE (3.0m) */
-      addBox(3.0,0.58,0.72,mainC,0,0.29,0.22,0.6);addBox(3.08,0.12,0.78,mainC,0,2.54,0.22,0.5);
-      [-1.44,-0.72,0.72,1.44].forEach(bx=>addBox(0.1,1.92,0.14,mainC,bx,1.54,0.54,0.4));
-      addBox(3.0,0.1,0.14,mainC,0,0.62,0.54,0.4);
-      const gl=new T.Mesh(new T.BoxGeometry(2.82,1.88,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
-      gl.position.set(0,1.56,0.54);g.add(gl);
-      addBox(2.6,0.12,0.58,'#d8cbb8',0,0.64,0.22,0.85);
+      /* CUMBALI / ÇIKMALI PENCERE (3.0m) — Dışa doğru gerçek cumba çıkıntısı + iç sedir (Geniş perdeyle sıfır çakışma!) */
+      addBox(3.0,0.58,0.72,mainC,0,0.29,-0.24,0.6);addBox(3.08,0.12,0.78,mainC,0,2.54,-0.24,0.5);
+      [-1.44,-0.72,0.72,1.44].forEach(bx=>addBox(0.1,1.92,0.14,mainC,bx,1.54,-0.54,0.4));
+      addBox(3.0,0.1,0.14,mainC,0,0.62,-0.54,0.4);
+      const glMat=new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false});
+      const gl=new T.Mesh(new T.BoxGeometry(2.82,1.88,0.04),glMat);gl.position.set(0,1.56,-0.54);g.add(gl);
+      const glL=new T.Mesh(new T.BoxGeometry(0.04,1.88,0.52),glMat);glL.position.set(-1.44,1.56,-0.28);g.add(glL);
+      const glR=new T.Mesh(new T.BoxGeometry(0.04,1.88,0.52),glMat);glR.position.set(1.44,1.56,-0.28);g.add(glR);
+      addBox(2.6,0.12,0.56,'#d8cbb8',0,0.64,-0.22,0.85);
     }else if(id==='win_floor'){
       /* YERDEN TAVANA BOY CAM (2.4m) */
       addBox(2.4,0.1,0.18,mainC,0,2.6,0,0.3,0.4);addBox(2.4,0.1,0.18,mainC,0,0.05,0,0.3,0.4);
       [-1.15,0,1.15].forEach(bx=>addBox(0.1,2.65,0.18,mainC,bx,1.325,0,0.3,0.4));
       const gl=new T.Mesh(new T.BoxGeometry(2.2,2.48,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.22,roughness:0.05,depthWrite:false}));
       gl.position.set(0,1.325,0);g.add(gl);
+    }else if(id==='win_french'){
+      /* FRANSIZ KARELİ BALKON CAMI (2.2m) — Klasik & Bağlamalı Perdeyle Tam Uyumlu! */
+      addBox(2.2,0.12,0.20,mainC,0,2.62,0,0.4,0.2);addBox(2.2,0.14,0.22,mainC,0,0.07,0,0.4,0.2);
+      [-1.04,0,1.04].forEach(bx=>addBox(0.12,2.65,0.20,mainC,bx,1.325,0,0.4,0.2));
+      [-0.52,0.52].forEach(bx=>addBox(0.045,2.46,0.12,mainC,bx,1.34,0,0.4,0.2));
+      [0.68,1.32,1.96].forEach(by=>addBox(2.08,0.045,0.12,mainC,0,by,0,0.4,0.2));
+      addBox(0.035,0.18,0.08,'#d4a359',-0.11,1.08,0.10,0.2,0.7);addBox(0.035,0.18,0.08,'#d4a359',0.11,1.08,0.10,0.2,0.7);
+      const gl=new T.Mesh(new T.BoxGeometry(2.0,2.46,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.23,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.34,0);g.add(gl);
+    }else if(id==='win_loft'){
+      /* LOFT SİYAH KARELİ PENCERE (2.2m) — Zebra Stor & Ahşap Jaluzi ile Birebir Ölçülü! */
+      addBox(2.2,0.10,0.20,mainC,0,2.42,0,0.3,0.45);addBox(2.24,0.12,0.26,mainC,0,0.82,0,0.3,0.45);
+      [-1.05,-0.35,0.35,1.05].forEach(bx=>addBox(0.07,1.66,0.18,mainC,bx,1.62,0,0.3,0.45));
+      [1.34,1.88].forEach(by=>addBox(2.12,0.05,0.14,mainC,0,by,0,0.3,0.45));
+      const gl=new T.Mesh(new T.BoxGeometry(2.04,1.54,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.62,0);g.add(gl);
+    }else if(id==='win_wide3'){
+      /* GENİŞ 3 KANAT SALON PENCERESİ (3.2m) — Geniş Panoramik Kornişli Perdeyle (3.4m) Tam Uyumlu! */
+      addBox(3.2,0.12,0.22,mainC,0,2.42,0,0.45,0.2);addBox(3.26,0.14,0.28,mainC,0,0.79,0,0.45,0.2);
+      [-1.54,-0.52,0.52,1.54].forEach(bx=>addBox(0.10,1.68,0.20,mainC,bx,1.60,0,0.45,0.2));
+      addBox(3.08,0.05,0.14,mainC,0,1.98,0,0.45,0.2);
+      const gl=new T.Mesh(new T.BoxGeometry(3.0,1.56,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.60,0);g.add(gl);
+    }else if(id==='win_slide3'){
+      /* GENİŞ 3'LÜ SÜRGÜLÜ TERAS CAMI (3.2m) — Geniş Panoramik Perdeyle Tam Boy Uyumlu! */
+      addBox(3.2,0.10,0.22,mainC,0,2.62,0,0.3,0.45);addBox(3.2,0.08,0.24,'#64748b',0,0.04,0,0.3,0.5);
+      [-1.55,-0.52,0.52,1.55].forEach(bx=>addBox(0.09,2.64,0.18,mainC,bx,1.32,0,0.3,0.45));
+      addBox(0.03,0.34,0.07,'#e2e8f0',-0.44,1.15,0.09,0.2,0.7);addBox(0.03,0.34,0.07,'#e2e8f0',0.44,1.15,0.09,0.2,0.7);
+      const gl=new T.Mesh(new T.BoxGeometry(3.04,2.50,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.22,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.32,0);g.add(gl);
+    }else if(id==='win_shutter'){
+      /* PANJURLU & ÇİÇEKLİ EGE PENCERESİ (2.2m) — Dışta açık panjurlar + saksı, içte jaluzi/perdeye tam uyumlu! */
+      addBox(2.2,0.12,0.22,'#faf8f5',0,2.40,0,0.5);addBox(2.24,0.14,0.26,'#faf8f5',0,0.82,0,0.5);
+      [-1.04,0,1.04].forEach(bx=>addBox(0.10,1.62,0.20,'#faf8f5',bx,1.61,0,0.5));
+      addBox(2.08,0.05,0.14,'#faf8f5',0,1.61,0,0.5);
+      const gl=new T.Mesh(new T.BoxGeometry(2.0,1.50,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.25,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.61,0);g.add(gl);
+      /* Dış cephede açık ahşap panjurlar */
+      [-1.36,1.36].forEach(sx=>{
+        addBox(0.46,1.60,0.07,mainC,sx,1.61,-0.14,0.65);
+        for(let sy=0.98;sy<=2.22;sy+=0.22)addBox(0.38,0.04,0.09,'#334155',sx,sy,-0.15,0.7);
+      });
+      /* Dış cephe pencere altı çiçeklik */
+      addBox(1.85,0.20,0.24,'#c97a63',0,0.68,-0.22,0.8);
+      [-0.65,-0.22,0.22,0.65].forEach((fx,fi)=>addSph(0.11,fi%2?'#d8a7a7':'#588157',fx,0.82,-0.22));
+    }else if(id==='win_round'){
+      /* YUVARLAK MİMARİ PENCERE (1.8m) — Kare çerçeve içinde şık dairesel pencere (duvarda boşluk bırakmaz) */
+      const fMat=mat(mainC,0.5,0.25);
+      addBox(1.8,0.22,0.22,mainC,0,2.36,0,0.5,0.2);addBox(1.8,0.22,0.22,mainC,0,0.86,0,0.5,0.2);
+      addBox(0.24,1.68,0.22,mainC,-0.78,1.61,0,0.5,0.2);addBox(0.24,1.68,0.22,mainC,0.78,1.61,0,0.5,0.2);
+      const ring=new T.Mesh(new T.TorusGeometry(0.66,0.09,10,24),fMat);ring.position.set(0,1.61,0);g.add(ring);
+      addBox(1.26,0.05,0.12,mainC,0,1.61,0,0.4,0.25);addBox(0.05,1.26,0.12,mainC,0,1.61,0,0.4,0.25);
+      const gl=new T.Mesh(new T.CircleGeometry(0.64,24),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.25,side:T.DoubleSide,depthWrite:false}));
+      gl.position.set(0,1.61,0);g.add(gl);
     }else if(id==='balcony_deck'||id==='balcony_l'){
       /* GERÇEK 3D BALKON TABANI & CAM/AHŞAP KORKULUK */
       const bw=4.0,bd=id==='balcony_l'?3.0:2.0;
@@ -1439,8 +1501,8 @@
       const winSpec=it=>{
         const c=CATALOG.find(x=>x.id===it.id);if(!c||!c.isWin)return null;
         const w=c.winW||(it.id==='win_pano'?3.0:2.2);
-        const sill=it.id==='win_std'?0.78:(it.id==='win_arch'?0.68:0);
-        const head=it.id==='win_std'?2.28:(it.id==='win_bay'?2.54:wh);
+        const sill=(c.winSill!==undefined)?c.winSill:(it.id==='win_std'?0.78:(it.id==='win_arch'?0.68:0));
+        const head=(c.winHead!==undefined)?c.winHead:(it.id==='win_std'?2.28:(it.id==='win_bay'?2.54:wh));
         return {w,sill,head};
       };
       const buildSegmentedWall=(len,holes,isBack)=>{
@@ -1754,11 +1816,22 @@
     dom.onpointerup=endPtr;
     dom.onpointercancel=endPtr;
 
-    dom.onwheel=e=>{e.preventDefault();camRadius=Math.max(9,Math.min(46,camRadius+e.deltaY*0.016));updateCameraPos();};
+    dom.onwheel=e=>{e.preventDefault();camRadius=Math.max(9,Math.min(46,camRadius+e.deltaY*0.016));updateCameraPos();renderNow();};
     dom.addEventListener('touchstart',e=>{
       if(e.touches.length===2){
         if(gridHelper)gridHelper.visible=false;
-        if(mode==='drag'&&dragUid){const m=meshByUid.get(dragUid);if(m)m.position.y=0;save();dragUid=null;}
+        if(mode==='drag'&&dragUid){
+          const m=meshByUid.get(dragUid);if(m)m.position.y=0;
+          if(!moved&&undoStack.length){undoStack.pop();refreshUIOnly();}
+          else{
+            const fd=getFD(),it=fd&&fd.items.find(x=>x.uid===dragUid);
+            const catIt=it&&CATALOG.find(z=>z.id===it.id);
+            if(catIt&&catIt.isWin)rebuild3DScene();
+            else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
+            save();
+          }
+          dragUid=null;
+        }
         mode=null;vp.classList.remove('dragging');
         pinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
       }
@@ -1766,7 +1839,7 @@
     dom.addEventListener('touchmove',e=>{
       if(e.touches.length===2&&pinchDist>0){
         const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-        camRadius=Math.max(9,Math.min(46,camRadius-(nd-pinchDist)*0.045));pinchDist=nd;updateCameraPos();
+        camRadius=Math.max(9,Math.min(46,camRadius-(nd-pinchDist)*0.045));pinchDist=nd;updateCameraPos();renderNow();
       }
     },{passive:true});
   }
@@ -2072,12 +2145,12 @@
     cat:function(c){cat=c;refreshUIOnly();},
     goalTab:function(t){goalTab=t;refreshUIOnly();},
     time:function(m){timeMode=m;applyLighting3D();rebuild3DScene();refreshUIOnly();},
-    zoom:function(d){camRadius=Math.max(9,Math.min(46,camRadius+d));updateCameraPos();},
-    orbitStep:function(){camTheta+=Math.PI/2;updateCameraPos();},
-    resetCam:function(){camTheta=0.66;camPhi=0.92;camRadius=showAllFloors?34:26;updateCameraPos();},
+    zoom:function(d){camRadius=Math.max(9,Math.min(46,camRadius+d));updateCameraPos();renderNow();},
+    orbitStep:function(){camTheta+=Math.PI/2;updateCameraPos();renderNow();},
+    resetCam:function(){camTheta=0.66;camPhi=0.92;camRadius=showAllFloors?34:26;updateCameraPos();renderNow();},
     wallCol:function(c){if(!P)return;pushUndo();getFD().wallCol=c;save();rebuild3DScene();refreshUIOnly();},
     floorTex:function(t){if(!P)return;pushUndo();getFD().floorTex=t;save();rebuild3DScene();refreshUIOnly();},
-    selectUid:function(uid){selectedUid=uid;updateSelectionRing();refreshUIOnly();},
+    selectUid:function(uid){selectedUid=uid;if(showAllFloors){showAllFloors=false;rebuild3DScene();}else updateSelectionRing();refreshUIOnly();},
     nudge:function(dx,dz){
       if(!P||!selectedUid)return;
       const fd=getFD(),it=fd.items.find(x=>x.uid===selectedUid),m=meshByUid.get(selectedUid);
