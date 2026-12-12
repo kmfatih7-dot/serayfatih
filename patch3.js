@@ -1207,10 +1207,12 @@
       addCyl(0.11,0.08,0.32,'#e6ddd0',-0.35,1.02,0,12);addSph(0.16,'#588157',-0.35,1.24,0);
       addBox(0.45,0.6,0.04,'#d4a359',0.25,1.35,-0.14,0.2,0.6);
     }else if(id==='curtain'){
-      addCyl(0.025,0.025,2.5,'#18181b',0,2.52,0,8).rotation.z=Math.PI/2;
-      addBox(0.55,2.45,0.12,mainC,-0.92,1.28,0.04,0.92);addBox(0.55,2.45,0.12,mainC,0.92,1.28,0.04,0.92);
-      const sheer=new T.Mesh(new T.BoxGeometry(1.3,2.4,0.04),new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.42,roughness:0.95,depthWrite:false}));
-      sheer.position.set(0,1.28,0);g.add(sheer);
+      /* PENCERE & CAM İLE TAM UYUMLU PERDE: Aynı (x,z) noktasına konunca camın hemen önünde (z=+0.18) sıfır çakışmayla durur! */
+      addCyl(0.025,0.025,2.65,'#18181b',0,2.54,0.20,8).rotation.z=Math.PI/2;
+      addBox(0.06,0.06,0.16,'#18181b',-1.22,2.54,0.12);addBox(0.06,0.06,0.16,'#18181b',1.22,2.54,0.12);
+      addBox(0.56,2.48,0.10,mainC,-0.98,1.28,0.22,0.92);addBox(0.56,2.48,0.10,mainC,0.98,1.28,0.22,0.92);
+      const sheer=new T.Mesh(new T.BoxGeometry(1.42,2.42,0.03),new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.38,roughness:0.95,depthWrite:false}));
+      sheer.position.set(0,1.28,0.16);sheer.renderOrder=2;g.add(sheer);
     }else if(id==='chandelier'){
       addCyl(0.025,0.025,0.55,mainC,0,2.35,0,8);
       const ring=new T.Mesh(new T.TorusGeometry(0.45,0.04,8,20),mat(mainC,0.2,0.75));ring.rotation.x=Math.PI/2;ring.position.y=2.05;g.add(ring);
@@ -1485,9 +1487,9 @@
       sunLight.color.set('#fb923c');sunLight.intensity=0.95;
       nightLights.forEach(n=>n.l.intensity=n.max*0.55);
     }else{
-      scene.background=new T.Color('#dceeff');
-      ambientLight.intensity=0.75;hemiLight.intensity=0.58;
-      sunLight.color.set('#fffbeb');sunLight.intensity=1.05;
+      scene.background=new T.Color('#cfe4f7');
+      ambientLight.intensity=0.42;hemiLight.intensity=0.34;
+      sunLight.color.set('#fff7ed');sunLight.intensity=0.72;
       nightLights.forEach(n=>n.l.intensity=0);
     }
   }
@@ -1567,9 +1569,9 @@
 
     scene=new T.Scene();
     camera=new T.PerspectiveCamera(42,w/h,0.5,120);
-    ambientLight=new T.AmbientLight('#ffffff',0.75);scene.add(ambientLight);
-    hemiLight=new T.HemisphereLight('#e0f2fe','#fef3c7',0.55);scene.add(hemiLight);
-    sunLight=new T.DirectionalLight('#fffbeb',1.05);
+    ambientLight=new T.AmbientLight('#ffffff',0.42);scene.add(ambientLight);
+    hemiLight=new T.HemisphereLight('#e0f2fe','#fef3c7',0.34);scene.add(hemiLight);
+    sunLight=new T.DirectionalLight('#fff7ed',0.72);
     sunLight.position.set(14,22,16);
     sunLight.castShadow=true;
     const smSz=(window.innerWidth<768)?512:1024;sunLight.shadow.mapSize.width=smSz;sunLight.shadow.mapSize.height=smSz;
@@ -1757,7 +1759,6 @@
         <button type="button" class="a3-btn ${timeMode==='day'?'blue':''}" onclick="ARCH4.time('day')">☀️</button>
         <button type="button" class="a3-btn ${timeMode==='sunset'?'gold':''}" onclick="ARCH4.time('sunset')">🌇</button>
         <button type="button" class="a3-btn ${timeMode==='night'?'active':''}" onclick="ARCH4.time('night')">🌙</button>
-        <button type="button" class="a3-btn gold" onclick="ARCH4.rotSel()">↻ Döndür</button>
       </div>
     </div>`;
 
@@ -1775,12 +1776,13 @@
             <strong>✨ Seçili: ${f.ic} ${f.n}</strong>
             <div class="a3-grp">
               ${stairBtn}
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,-1)">⬆️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,1)">⬇️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(-1,0)">⬅️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(1,0)">➡️</button>
-              <button type="button" class="a3-btn" style="padding:4px 8px;min-height:29px" onclick="ARCH4.undo()">↩️ Geri Al</button>
-              <button type="button" class="a3-btn" style="padding:4px 8px;min-height:29px" onclick="ARCH4.cloneSel()">📋</button>
+              <button type="button" class="a3-btn gold" style="padding:4px 10px;min-height:31px" onclick="ARCH4.rotSel()">↻ Döndür</button>
+              <button type="button" class="a3-btn" style="padding:4px 10px;min-height:31px" onclick="ARCH4.undo()">↩️ Geri Al${undoStack.length?' ('+undoStack.length+')':''}</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:31px" onclick="ARCH4.nudge(0,-1)">⬆️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:31px" onclick="ARCH4.nudge(0,1)">⬇️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:31px" onclick="ARCH4.nudge(-1,0)">⬅️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:31px" onclick="ARCH4.nudge(1,0)">➡️</button>
+              <button type="button" class="a3-btn" style="padding:4px 8px;min-height:31px" onclick="ARCH4.cloneSel()">📋</button>
               ${curFloor<3?`<button type="button" class="a3-btn" style="padding:4px 7px;min-height:29px" onclick="ARCH4.moveFloor(1)">Kat+</button>`:''}
               ${curFloor>0?`<button type="button" class="a3-btn" style="padding:4px 7px;min-height:29px" onclick="ARCH4.moveFloor(-1)">Kat-</button>`:''}
               <button type="button" class="a3-btn danger" style="padding:4px 8px;min-height:29px" onclick="ARCH4.delSel()">🗑️</button>
@@ -1792,8 +1794,9 @@
         selSlot.innerHTML=`<div class="a3-sel-row" style="margin-top:7px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;font-size:.73rem">
           <span>💡 Düzenlemek için sahnedeki herhangi bir 3D eşyaya dokun.</span>
           <div class="a3-grp">
-            <button type="button" class="a3-btn" style="padding:4px 9px;min-height:30px" onclick="ARCH4.undo()">↩️ Geri Al</button>
-            <button type="button" class="a3-btn green" style="padding:4px 9px;min-height:30px" onclick="ARCH4.collectIncome()">💰 Prestij Geliri Al</button>
+            <button type="button" class="a3-btn gold" style="padding:4px 10px;min-height:31px" onclick="ARCH4.rotSel()">↻ Döndür</button>
+            <button type="button" class="a3-btn" style="padding:4px 10px;min-height:31px" onclick="ARCH4.undo()">↩️ Geri Al${undoStack.length?' ('+undoStack.length+')':''}</button>
+            <button type="button" class="a3-btn green" style="padding:4px 9px;min-height:31px" onclick="ARCH4.collectIncome()">💰 Prestij Geliri Al</button>
           </div>
         </div>`;
       }
