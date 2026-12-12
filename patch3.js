@@ -1143,15 +1143,15 @@
       const gl=new T.Mesh(new T.BoxGeometry(1.78,1.42,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.25,roughness:0.05,metalness:0.15,depthWrite:false}));
       gl.position.set(0,1.53,0);g.add(gl);
     }else if(id==='win_arch'){
-      /* KEMERLİ ESTETİK PENCERE (2.0m) */
+      /* KEMERLİ ESTETİK PENCERE (2.0m — 2.68m duvara tam oturur) */
       addBox(2.0,0.14,0.26,mainC,0,0.68,0,0.4,0.2);
-      addBox(0.14,1.3,0.22,mainC,-0.93,1.33,0,0.4,0.2);addBox(0.14,1.3,0.22,mainC,0.93,1.33,0,0.4,0.2);
-      const arch=new T.Mesh(new T.TorusGeometry(0.93,0.09,8,16,Math.PI),mat(mainC,0.4,0.2));
-      arch.position.set(0,1.98,0);g.add(arch);
-      const gl=new T.Mesh(new T.BoxGeometry(1.72,1.35,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
-      gl.position.set(0,1.42,0);g.add(gl);
-      const glTop=new T.Mesh(new T.CircleGeometry(0.88,16,0,Math.PI),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,side:T.DoubleSide,depthWrite:false}));
-      glTop.position.set(0,1.98,0);g.add(glTop);
+      addBox(0.14,1.0,0.22,mainC,-0.93,1.18,0,0.4,0.2);addBox(0.14,1.0,0.22,mainC,0.93,1.18,0,0.4,0.2);
+      const arch=new T.Mesh(new T.TorusGeometry(0.88,0.08,8,16,Math.PI),mat(mainC,0.4,0.2));
+      arch.position.set(0,1.68,0);g.add(arch);
+      const gl=new T.Mesh(new T.BoxGeometry(1.72,1.0,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.18,0);g.add(gl);
+      const glTop=new T.Mesh(new T.CircleGeometry(0.84,16,0,Math.PI),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,side:T.DoubleSide,depthWrite:false}));
+      glTop.position.set(0,1.68,0);g.add(glTop);
     }else if(id==='win_bay'){
       /* CUMBALI / ÇIKMALI PENCERE (3.0m) */
       addBox(3.0,0.58,0.72,mainC,0,0.29,0.22,0.6);addBox(3.08,0.12,0.78,mainC,0,2.54,0.22,0.5);
@@ -1380,6 +1380,14 @@
           if(isBack)m.position.set(mid,ym,-ROOM_D/2-0.05);
           else m.position.set(-ROOM_W/2-0.05,ym,mid);
           m.receiveShadow=true;m.castShadow=true;fg.add(m);
+          if(y0===0&&segH>=0.2){
+            const tr=isBack
+              ?new T.Mesh(new T.BoxGeometry(segW,0.14,0.05),trimMat)
+              :new T.Mesh(new T.BoxGeometry(0.05,0.14,segW),trimMat);
+            if(isBack)tr.position.set(mid,0.07,-ROOM_D/2+0.08);
+            else tr.position.set(-ROOM_W/2+0.08,0.07,mid);
+            fg.add(tr);
+          }
         };
         merged.forEach(h=>{
           addBoxWall(cursor,h.s,0,wh);
@@ -1393,14 +1401,12 @@
       fd.items.forEach(it=>{
         const sp=winSpec(it);if(!sp)return;
         const rot=(it.rot||0)%2;
-        if(rot===0&&it.z<=-ROOM_D/2+0.95)backHoles.push({s:it.x-sp.w/2+0.06,e:it.x+sp.w/2-0.06,sill:sp.sill,head:sp.head});
-        else if(rot===1&&it.x<=-ROOM_W/2+0.95)leftHoles.push({s:it.z-sp.w/2+0.06,e:it.z+sp.w/2-0.06,sill:sp.sill,head:sp.head});
+        if(rot===0&&Math.abs(it.z-(-ROOM_D/2))<=0.95)backHoles.push({s:it.x-sp.w/2+0.06,e:it.x+sp.w/2-0.06,sill:sp.sill,head:sp.head});
+        else if(rot===1&&Math.abs(it.x-(-ROOM_W/2))<=0.95)leftHoles.push({s:it.z-sp.w/2+0.06,e:it.z+sp.w/2-0.06,sill:sp.sill,head:sp.head});
       });
       buildSegmentedWall(ROOM_W+0.2,backHoles,true);
       buildSegmentedWall(ROOM_D+0.2,leftHoles,false);
       const rw=new T.Mesh(new T.BoxGeometry(0.2,0.42,ROOM_D),wMat);rw.position.set(ROOM_W/2+0.04,0.21,0);fg.add(rw);
-      const bTrim=new T.Mesh(new T.BoxGeometry(ROOM_W,0.14,0.05),trimMat);bTrim.position.set(0,0.07,-ROOM_D/2+0.08);fg.add(bTrim);
-      const lTrim=new T.Mesh(new T.BoxGeometry(0.05,0.14,ROOM_D),trimMat);lTrim.position.set(-ROOM_W/2+0.08,0.07,0);fg.add(lTrim);
     }
 
     fd.items.forEach(it=>{
@@ -1445,7 +1451,7 @@
 
     /* Simetri Yapboz Izgarası (Sürüklerken görünür!) */
     if(gridHelper)scene.remove(gridHelper);
-    gridHelper=new T.GridHelper(ROOM_W,ROOM_W,'#f59e0b','#cbd5e1');
+    const gSz=(curFloor===0&&getFD().garden)?38:26;gridHelper=new T.GridHelper(gSz,gSz,'#f59e0b','#cbd5e1');
     gridHelper.position.set(0,0.015,0);gridHelper.visible=false;scene.add(gridHelper);
 
     if(selRing){scene.remove(selRing);if(selRing.geometry)selRing.geometry.dispose();if(selRing.material)selRing.material.dispose();}
@@ -1514,7 +1520,7 @@
       lastFrameMs=t;
       const s=t*0.004;
       animFlames.forEach((f,i)=>{f.scale.y=0.88+Math.sin(s*3+i)*0.18;f.scale.x=0.92+Math.cos(s*2.5+i)*0.1;});
-      animWaters.forEach((w,i)=>{w.position.y=0.23+Math.sin(s+i)*0.015;});
+      animWaters.forEach((w,i)=>{if(w.userData.baseY===undefined)w.userData.baseY=w.position.y;w.position.y=w.userData.baseY+Math.sin(s+i)*0.015;});
       animStairLeds.forEach((l,i)=>{const pulse=0.6+0.4*Math.sin(s*2.5-i*0.6);l.scale.setScalar(0.85+pulse*0.3);});
       if(camAnim){
         camAnim.t=Math.min(1,camAnim.t+0.12);
@@ -1568,7 +1574,7 @@
     sunLight.castShadow=true;
     const smSz=(window.innerWidth<768)?512:1024;sunLight.shadow.mapSize.width=smSz;sunLight.shadow.mapSize.height=smSz;
     sunLight.shadow.camera.near=2;sunLight.shadow.camera.far=55;
-    sunLight.shadow.camera.left=-18;sunLight.shadow.camera.right=18;sunLight.shadow.camera.top=18;sunLight.shadow.camera.bottom=-18;
+    sunLight.shadow.camera.left=-24;sunLight.shadow.camera.right=24;sunLight.shadow.camera.top=24;sunLight.shadow.camera.bottom=-24;
     scene.add(sunLight);
 
     rebuild3DScene();
@@ -1650,7 +1656,7 @@
         const fd=getFD(),it=fd&&fd.items.find(x=>x.uid===dragUid);
         const catIt=it&&CATALOG.find(z=>z.id===it.id);
         if(catIt&&catIt.isWin)rebuild3DScene();
-        else if(renderer)renderer.shadowMap.needsUpdate=true;
+        else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
         save();
       }else if(mode==='orbit'&&!moved&&selectedUid){
         selectedUid=null;updateSelectionRing();refreshUIOnly();
@@ -1780,7 +1786,7 @@
               <button type="button" class="a3-btn danger" style="padding:4px 8px;min-height:29px" onclick="ARCH4.delSel()">🗑️</button>
             </div>
           </div>
-          ${f.colorable?`<div class="a3-swatches">${ITEM_COLORS.map(c=>`<span class="a3-sw ${it.col===c?'sel':''}" style="background:${c}" onclick="ARCH4.colSel('${c}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Renk Seç" value="${it.col||'#9c6644'}" onchange="ARCH4.colSel(this.value)"/></div>`:''}
+          ${f.colorable?`<div class="a3-swatches">${ITEM_COLORS.map(c=>`<span class="a3-sw ${it.col===c?'sel':''}" style="background:${c}" onclick="ARCH4.colSel('${c}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Renk Seç" value="${/^#[0-9a-f]{6}$/i.test(it.col||'')?it.col:'#9c6644'}" onchange="ARCH4.colSel(this.value)"/></div>`:''}
         </div>`;
       }else{
         selSlot.innerHTML=`<div class="a3-sel-row" style="margin-top:7px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;font-size:.73rem">
@@ -1818,7 +1824,7 @@
       }else if(sideMode==='style'){
         sideSlot.innerHTML=`${modeTabs}
           <strong style="font-size:.78rem;display:block;margin-bottom:4px">🧱 Kat ${curFloor+1} Duvar Rengi (36 Doğal Ton + Özel Renk)</strong>
-          <div class="a3-swatches">${RICH_PAL.map(w=>`<span class="a3-sw ${fd.wallCol===w.id?'sel':''}" style="background:${w.id}" title="${w.n}" onclick="ARCH4.wallCol('${w.id}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Duvar Rengi Seç" value="${fd.wallCol||'#f2ece1'}" onchange="ARCH4.wallCol(this.value)"/></div>
+          <div class="a3-swatches">${RICH_PAL.map(w=>`<span class="a3-sw ${fd.wallCol===w.id?'sel':''}" style="background:${w.id}" title="${w.n}" onclick="ARCH4.wallCol('${w.id}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Duvar Rengi Seç" value="${/^#[0-9a-f]{6}$/i.test(fd.wallCol||'')?fd.wallCol:'#f2ece1'}" onchange="ARCH4.wallCol(this.value)"/></div>
           <p style="font-size:.69rem;color:#475569;margin:4px 0 8px">💡 <strong>Pencere İpucu:</strong> "🧱 Duvar & Pencere" sekmesinden dilediğin pencereyi dış duvarlara koy; duvar otomatik açılır!</p>
           <strong style="font-size:.78rem;display:block;margin:8px 0 4px">🧶 Zemine Renkli Halı Ekle</strong>
           <div class="a3-grp" style="margin-bottom:8px">
@@ -1938,11 +1944,13 @@
   document.addEventListener('keydown',e=>{
     const v=document.getElementById('view-arch4');
     if(!v||v.classList.contains('hidden')||!P)return;
+    const tg=document.activeElement&&document.activeElement.tagName;if(tg==='INPUT'||tg==='TEXTAREA')return;
     if(e.key==='r'||e.key==='R'){window.ARCH4.rotSel();}
     else if((e.key==='Delete'||e.key==='Backspace')&&selectedUid){e.preventDefault();window.ARCH4.delSel();}
   });
 
   window.ARCH4={
+    stop3DLoop:stop3DLoop,
     open:function(){if(!P)P=loadSlot(activeSlot);renderFull();},
     pickSlot:function(s){activeSlot=s;P=loadSlot(s);workspaceMounted=false;renderFull();},
     setMode:function(f){freeMode=f;renderFull();},
@@ -1985,7 +1993,7 @@
       if(!P||!selectedUid)return;
       const fd=getFD(),it=fd.items.find(x=>x.uid===selectedUid),m=meshByUid.get(selectedUid);
       if(!it||!m)return;
-      const step=Math.max(0.1,snapStep);
+      const step=snapStep;
       const isG=(curFloor===0&&fd.garden);
       const minX=isG?-18.5:(-ROOM_W/2-3.2),maxX=isG?18.5:(ROOM_W/2+3.2);
       const minZ=isG?-10.2:(-ROOM_D/2-0.2),maxZ=isG?18.8:(ROOM_D/2+3.2);
@@ -1994,7 +2002,7 @@
       m.position.set(it.x,0,it.z);
       const catIt=CATALOG.find(z=>z.id===it.id);
       if(catIt&&catIt.isWin)rebuild3DScene();
-      else updateSelectionRing();
+      else{updateSelectionRing();if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
       save();
     },
     addPresetRoom:function(prId){
@@ -2034,7 +2042,7 @@
       const isGarden=f.cat==='bahce'&&curFloor===0&&fd.garden;
       const isBalc=Boolean(f.isBalcony);
       const sx=(Math.floor(Math.random()*7)-3)*1.0;
-      const sz=isGarden?(f.id==='car_modern'||f.id==='street_lamp'?16.2:10.0):(isBalc?(ROOM_D/2+1.0):(f.isWin?(-ROOM_D/2+0.1):(Math.floor(Math.random()*5)-2)*1.0));
+      const sz=isGarden?(f.id==='car_modern'||f.id==='street_lamp'?16.2:10.0):(isBalc?(ROOM_D/2+1.0):(f.isWin?(-ROOM_D/2):(Math.floor(Math.random()*5)-2)*1.0));
       fd.items.push({uid,id:f.id,x:sx,z:sz,rot:0,col:f.col});
       selectedUid=uid;
       if(!P.free)P.spent+=f.cost;
@@ -2052,6 +2060,7 @@
       const m=meshByUid.get(selectedUid);if(m)m.rotation.y=it.rot*(Math.PI/2);
       const catIt=CATALOG.find(z=>z.id===it.id);
       if(catIt&&catIt.isWin)rebuild3DScene();
+      else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
       save();
     },
     colSel:function(c){
@@ -2077,7 +2086,8 @@
       const fd=getFD(),idx=fd.items.findIndex(x=>x.uid===selectedUid);if(idx<0)return;
       pushUndo();
       const it=fd.items.splice(idx,1)[0];
-      it.x=Math.max(-8,Math.min(8,it.x));it.z=Math.max(-5.5,Math.min(5.5,it.z));
+      const tIsG=(nf===0&&P.floors[0]&&P.floors[0].garden),tMinX=tIsG?-18.5:(-ROOM_W/2-3.2),tMaxX=tIsG?18.5:(ROOM_W/2+3.2),tMinZ=tIsG?-10.2:(-ROOM_D/2-0.2),tMaxZ=tIsG?18.8:(ROOM_D/2+3.2);
+      it.x=Math.max(tMinX,Math.min(tMaxX,it.x));it.z=Math.max(tMinZ,Math.min(tMaxZ,it.z));
       P.floors[nf].items.push(it);
       curFloor=nf;praise(`✨ Kat ${nf+1}'e taşındı!`);
       checkGoals();save();rebuild3DScene(it.uid);refreshUIOnly();
