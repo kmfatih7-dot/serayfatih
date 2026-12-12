@@ -109,6 +109,7 @@
     .a3-swatches{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
     .a3-sw{width:22px;height:22px;border-radius:7px;border:2px solid #64748b;cursor:pointer;display:inline-block;transition:transform .1s}.a3-sw:hover{transform:scale(1.12)}
     .a3-sw.sel{box-shadow:0 0 0 2px #fff,0 0 0 4px #db2777}
+    .a3-color-pick{width:28px;height:22px;padding:0;border:2px solid #475569;border-radius:7px;cursor:pointer;background:transparent;vertical-align:middle}
     .a3-couple{background:linear-gradient(135deg,#fff1f2,#eff6ff);border:1.5px solid #f9a8d4;border-radius:14px;padding:9px 12px;margin-top:9px;font-size:.8rem;color:#334155;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
     .a3-comm{background:linear-gradient(135deg,#ecfeff,#f0fdf4);border:1.5px solid #38bdf8;border-radius:13px;padding:9px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:.76rem;color:#0f172a}
     .a3-scores{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:9px}
@@ -351,16 +352,17 @@
     {id:"grass",n:"Bahçe Çimi",c1:"#5ebd5f",c2:"#439c44",pat:"grass"}
   ];
 
-  /* 24 ZENGİN RENK PALETİ (Siyah, Kırmızı, Bordo, Lacivert, Zümrüt, Altın, Pastel...) */
+  /* 36 GERÇEKÇİ MİMARİ & İÇ MEKÂN RENK PALETİ (+ Sınırsız Özel Renk Seçici) */
   const RICH_PAL=[
-    {id:"#111827",n:"Gece Siyahı"},{id:"#1f2937",n:"Kömür Gri"},{id:"#475569",n:"Antrasit"},
-    {id:"#dc2626",n:"Canlı Kırmızı"},{id:"#991b1b",n:"Sinema Kırmızısı"},{id:"#881337",n:"Koyu Bordo"},
-    {id:"#e11d48",n:"Yakut Gül"},{id:"#ec4899",n:"Pudra Pembe"},{id:"#f9a8d4",n:"Pastel Pembe"},
-    {id:"#c2410c",n:"Terrakota"},{id:"#d97706",n:"Karamel"},{id:"#eab308",n:"Altın Sarı"},
-    {id:"#fef3c7",n:"Sıcak Krem"},{id:"#f8fafc",n:"Bembeyaz"},{id:"#d6d3d1",n:"Doğal Taş"},
-    {id:"#14532d",n:"Orman Yeşili"},{id:"#059669",n:"Zümrüt"},{id:"#0d9488",n:"Adaçayı"},
-    {id:"#1e3a8a",n:"Gece Laciverti"},{id:"#2563eb",n:"Safir Mavi"},{id:"#38bdf8",n:"Gökyüzü"},
-    {id:"#6d28d9",n:"Kraliyet Moru"},{id:"#c084fc",n:"Lavanta"},{id:"#5c3415",n:"Ceviz Kahve"}
+    {id:"#faf8f5",n:"Kırık Beyaz"},{id:"#f2ece1",n:"Sıcak Alabaster"},{id:"#e6ddd0",n:"Doğal Keten"},{id:"#d8cbb8",n:"Kum Beji"},
+    {id:"#c4b5a2",n:"Kaşmir Grej"},{id:"#a89885",n:"Vizon Taş"},{id:"#8b7a68",n:"Toprak Taupe"},{id:"#6b5b4d",n:"Koyu Kahve"},
+    {id:"#4a3728",n:"Espresso Ceviz"},{id:"#b08968",n:"Bal Meşe"},{id:"#9c6644",n:"Karamel Ahşap"},{id:"#7f4f24",n:"Kestane"},
+    {id:"#c97a63",n:"Terrakota"},{id:"#b55d4c",n:"Kiremit"},{id:"#8c3b3b",n:"Şarap Bordo"},{id:"#6e2636",n:"Koyu Vişne"},
+    {id:"#d8a7a7",n:"Kuru Gül"},{id:"#e8c5c5",n:"Pudra Allık"},{id:"#c98ca7",n:"Mürdüm Pastel"},{id:"#d4a359",n:"Fırçalanmış Pirinç"},
+    {id:"#e0b973",n:"Hardal Altın"},{id:"#d9c89e",n:"Şampanya"},{id:"#a3b18a",n:"Adaçayı Yeşili"},{id:"#7c9473",n:"Okaliptüs"},
+    {id:"#588157",n:"Zeytin Yeşili"},{id:"#3a5a40",n:"Çam Ormanı"},{id:"#2d4a3e",n:"Koyu Zümrüt"},{id:"#5f8d8b",n:"Petrol Yeşili"},
+    {id:"#8fa9b8",n:"Sisli Mavi"},{id:"#5c7d99",n:"Arduvaz Mavi"},{id:"#355070",n:"Gece Kotu"},{id:"#1d3557",n:"Derin Lacivert"},
+    {id:"#cbd5e1",n:"Açık Beton"},{id:"#64748b",n:"Çelik Gri"},{id:"#334155",n:"Antrasit"},{id:"#18181b",n:"Mat Siyah"}
   ];
   const ITEM_COLORS=RICH_PAL.map(x=>x.id);
 
@@ -466,7 +468,45 @@
     {id:"win_balcony",cat:"yapi",ic:"🚪",n:"Sürgülü Cam Balkon Kapısı",cost:9500,col:"#111827",colorable:1,e:16,f:16,c:14,isWin:1,snap1:1},
     {id:"door",cat:"yapi",ic:"🚪",n:"Ahşap Oda Kapısı",cost:4000,col:"#5c3415",colorable:1,e:6,f:12,c:4,snap1:1},
     {id:"stairs",cat:"yapi",ic:"🪜",n:"Merdiven Boşluklu Modern Merdiven",cost:16000,col:"#5c3415",colorable:1,e:16,f:24,c:12,isStair:1,snap1:1},
-    {id:"spiral_stairs",cat:"yapi",ic:"🌀",n:"Döner Spiral Merdiven (Işıklı)",cost:21000,col:"#111827",colorable:1,e:20,f:24,c:16,isStair:1,light:1,snap1:1}
+    {id:"spiral_stairs",cat:"yapi",ic:"🌀",n:"Döner Spiral Merdiven (Işıklı)",cost:21000,col:"#18181b",colorable:1,e:20,f:24,c:16,isStair:1,light:1},
+
+    /* YENİ PENCERELER (İSTEDİĞİN YERE KOY — DUVAR OTOMATİK AÇILIR!) */
+    {id:"win_std",cat:"yapi",ic:"🪟",n:"Klasik Çift Kanat Pencere (2m)",cost:5500,col:"#4a3728",colorable:1,e:14,f:12,c:14,isWin:1,winW:2.0},
+    {id:"win_arch",cat:"yapi",ic:"🏛️",n:"Kemerli Estetik Pencere (2m)",cost:7000,col:"#334155",colorable:1,e:18,f:12,c:16,isWin:1,winW:2.0},
+    {id:"win_bay",cat:"yapi",ic:"🪟",n:"Cumbalı / Çıkmalı Pencere (3m)",cost:9500,col:"#f2ece1",colorable:1,e:20,f:14,c:18,isWin:1,winW:3.0},
+    {id:"win_floor",cat:"yapi",ic:"🪟",n:"Yerden Tavana Boy Cam (2.4m)",cost:8000,col:"#18181b",colorable:1,e:18,f:14,c:14,isWin:1,winW:2.4},
+
+    /* BALKON & TERAS MODÜLLERİ (ÜST KATLARDA DIŞARIYA ÇIKABİLİR!) */
+    {id:"balcony_deck",cat:"balkon",ic:"🏙️",n:"Cam Korkuluklu Balkon (4×2m)",cost:18000,col:"#b08968",colorable:1,e:20,f:16,c:20,isBalcony:1},
+    {id:"balcony_l",cat:"balkon",ic:"🏡",n:"Geniş Köşe Balkon & Korkuluk (4×3m)",cost:24000,col:"#9c6644",colorable:1,e:22,f:18,c:22,isBalcony:1},
+    {id:"terrace_pergola",cat:"balkon",ic:"✨",n:"Teras Pergola & Işık Zinciri (4×3m)",cost:22000,col:"#6b5b4d",colorable:1,e:22,f:14,c:24,light:1,isBalcony:1},
+    {id:"terrace_lounger",cat:"balkon",ic:"🏖️",n:"Teras Şezlong & Güneş Şemsiyesi",cost:11000,col:"#e6ddd0",colorable:1,e:15,f:12,c:18,isBalcony:1},
+    {id:"terrace_bistro",cat:"balkon",ic:"☕",n:"Balkon Bistro Masa & 2 Sandalye",cost:8500,col:"#3a5a40",colorable:1,e:14,f:12,c:18,isBalcony:1},
+    {id:"railing_glass",cat:"balkon",ic:"🪟",n:"Cam Balkon Korkuluğu (2m)",cost:3500,col:"#334155",colorable:1,e:10,f:10,c:8,isBalcony:1},
+    {id:"railing_wood",cat:"balkon",ic:"🪵",n:"Ahşap Teras Korkuluğu (2m)",cost:3000,col:"#7f4f24",colorable:1,e:10,f:10,c:10,isBalcony:1},
+
+    /* YENİ SALON, MUTFAK, YATAK & BANYO EŞYALARI */
+    {id:"console_tbl",cat:"salon",ic:"🏺",n:"Dresuar & Dekoratif Vazo",cost:8500,col:"#9c6644",colorable:1,e:15,f:10,c:14},
+    {id:"curtain",cat:"salon",ic:"🪟",n:"Tül & Fon Perde Takımı",cost:4500,col:"#d8cbb8",colorable:1,e:14,f:6,c:16},
+    {id:"chandelier",cat:"salon",ic:"✨",n:"Kristal Avize / Tavan Lambası",cost:14000,col:"#d4a359",colorable:1,e:20,f:8,c:18,light:1},
+    {id:"plant_monstera",cat:"salon",ic:"🪴",n:"Büyük Monstera Salon Çiçeği",cost:3500,col:"#3a5a40",colorable:1,e:14,f:4,c:16},
+    {id:"wall_clock",cat:"salon",ic:"🕰️",n:"Modern Duvar Saati",cost:2800,col:"#18181b",colorable:1,e:10,f:6,c:10},
+    {id:"beanbag",cat:"salon",ic:"🛋️",n:"Rahat Armut Koltuk / Puf",cost:4200,col:"#c97a63",colorable:1,e:10,f:8,c:16},
+    {id:"sideboard",cat:"salon",ic:"📻",n:"Ahşap Konsol & Plak Pikap",cost:12500,col:"#7f4f24",colorable:1,e:16,f:10,c:18},
+    {id:"bar_counter",cat:"mutfak",ic:"🍸",n:"Ev İçi Mini Bar & İçecek Rafı",cost:17500,col:"#4a3728",colorable:1,e:16,f:14,c:18,light:1},
+    {id:"dining6",cat:"mutfak",ic:"🍽️",n:"6 Kişilik Büyük Yemek Masası",cost:25000,col:"#6b5b4d",colorable:1,e:18,f:20,c:18},
+    {id:"study_desk",cat:"yatak",ic:"📝",n:"Çalışma Masası & Kitap Rafı",cost:14500,col:"#b08968",colorable:1,e:14,f:18,c:14,light:1},
+    {id:"dresser",cat:"yatak",ic:"🗄️",n:"Şifonyer & Çekmeceli Dolap",cost:11000,col:"#e6ddd0",colorable:1,e:12,f:16,c:10},
+    {id:"treadmill",cat:"yatak",ic:"🏃",n:"Koşu Bandı / Ev Spor Köşesi",cost:18500,col:"#334155",colorable:1,e:8,f:20,c:12},
+    {id:"jacuzzi",cat:"banyo",ic:"🛁",n:"Işıklı Köşe Jakuzi (Spa)",cost:28000,col:"#faf8f5",colorable:1,e:22,f:20,c:24,light:1},
+
+    /* BAHÇE, SOKAK & ÇİT DIŞI YAŞAM */
+    {id:"car_modern",cat:"bahce",ic:"🚗",n:"Modern Aile Arabası (Çit Dışı/Garaj)",cost:45000,col:"#1d3557",colorable:1,e:22,f:16,c:16,light:1},
+    {id:"street_lamp",cat:"bahce",ic:"💡",n:"Klasik Sokak Lambası",cost:4500,col:"#18181b",colorable:1,e:12,f:8,c:14,light:1},
+    {id:"park_bench",cat:"bahce",ic:"🪑",n:"Ahşap Park & Bahçe Bankı",cost:5500,col:"#7f4f24",colorable:1,e:12,f:10,c:14},
+    {id:"mailbox",cat:"bahce",ic:"📬",n:"Posta Kutusu & Giriş Sütunu",cost:2500,col:"#8c3b3b",colorable:1,e:10,f:8,c:12},
+    {id:"guest_couple",cat:"aile",ic:"👫",n:"Misafir Çift / Komşular (3D)",cost:0,col:"#5c7d99",colorable:1,e:10,f:5,c:24},
+    {id:"walk_person",cat:"aile",ic:"🚶",n:"Yürüyen İnsan / Komşu (3D)",cost:0,col:"#588157",colorable:1,e:8,f:4,c:20}
   ];
 
 
@@ -649,7 +689,7 @@
   let activeSlot=1;
   const slotKey=s=>'arch4_3d_v16_'+s;
   let P=null,curFloor=0,showAllFloors=false,sideMode='furn',cat='salon',timeMode='day',freeMode=false,goalTab='couple';
-  let snapStep=1.0; /* Yapboz simetri kilidi: 1.0m veya 0.5m */
+  let snapStep=0.25; /* Hassas yerleştirme: 0.05 / 0.25 / 0.5 / 1.0m */
   let selectedUid=null,undoStack=[],workspaceMounted=false;
   let comment="🌸 Doğa: '4 katlı dev evimiz hazır! Duvarları yapboz gibi diz, cam ekle dışarıdan içeriyi izle, sinema odası ve çocuk odası kur!'";
 
@@ -1095,6 +1135,148 @@
       addBox(1.4,2.1,0.52,mainC,0,1.05,0);
       addBox(1.26,1.25,0.04,'#bae6fd',0,1.35,0.27,0.08,0.2,0.35);
       for(let r=0;r<3;r++)for(let k=0;k<4;k++)addCyl(0.07,0.07,0.16,k%2?'#eab308':'#ef4444',-0.42+k*0.28,0.92+r*0.36,0.05,8);
+    }else if(id==='win_std'){
+      /* KLASİK ÇİFT KANAT PENCERE (2.0m) */
+      addBox(2.0,0.12,0.22,mainC,0,2.28,0,0.4,0.2);addBox(2.0,0.14,0.26,mainC,0,0.78,0,0.4,0.2);
+      addBox(0.12,1.62,0.22,mainC,-0.94,1.53,0,0.4,0.2);addBox(0.12,1.62,0.22,mainC,0.94,1.53,0,0.4,0.2);
+      addBox(0.08,1.5,0.16,mainC,0,1.53,0,0.4,0.2);addBox(1.88,0.06,0.14,mainC,0,1.53,0,0.4,0.2);
+      const gl=new T.Mesh(new T.BoxGeometry(1.78,1.42,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.25,roughness:0.05,metalness:0.15,depthWrite:false}));
+      gl.position.set(0,1.53,0);g.add(gl);
+    }else if(id==='win_arch'){
+      /* KEMERLİ ESTETİK PENCERE (2.0m) */
+      addBox(2.0,0.14,0.26,mainC,0,0.68,0,0.4,0.2);
+      addBox(0.14,1.3,0.22,mainC,-0.93,1.33,0,0.4,0.2);addBox(0.14,1.3,0.22,mainC,0.93,1.33,0,0.4,0.2);
+      const arch=new T.Mesh(new T.TorusGeometry(0.93,0.09,8,16,Math.PI),mat(mainC,0.4,0.2));
+      arch.position.set(0,1.98,0);g.add(arch);
+      const gl=new T.Mesh(new T.BoxGeometry(1.72,1.35,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.42,0);g.add(gl);
+      const glTop=new T.Mesh(new T.CircleGeometry(0.88,16,0,Math.PI),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,side:T.DoubleSide,depthWrite:false}));
+      glTop.position.set(0,1.98,0);g.add(glTop);
+    }else if(id==='win_bay'){
+      /* CUMBALI / ÇIKMALI PENCERE (3.0m) */
+      addBox(3.0,0.58,0.72,mainC,0,0.29,0.22,0.6);addBox(3.08,0.12,0.78,mainC,0,2.54,0.22,0.5);
+      [-1.44,-0.72,0.72,1.44].forEach(bx=>addBox(0.1,1.92,0.14,mainC,bx,1.54,0.54,0.4));
+      addBox(3.0,0.1,0.14,mainC,0,0.62,0.54,0.4);
+      const gl=new T.Mesh(new T.BoxGeometry(2.82,1.88,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.24,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.56,0.54);g.add(gl);
+      addBox(2.6,0.12,0.58,'#d8cbb8',0,0.64,0.22,0.85);
+    }else if(id==='win_floor'){
+      /* YERDEN TAVANA BOY CAM (2.4m) */
+      addBox(2.4,0.1,0.18,mainC,0,2.6,0,0.3,0.4);addBox(2.4,0.1,0.18,mainC,0,0.05,0,0.3,0.4);
+      [-1.15,0,1.15].forEach(bx=>addBox(0.1,2.65,0.18,mainC,bx,1.325,0,0.3,0.4));
+      const gl=new T.Mesh(new T.BoxGeometry(2.2,2.48,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.22,roughness:0.05,depthWrite:false}));
+      gl.position.set(0,1.325,0);g.add(gl);
+    }else if(id==='balcony_deck'||id==='balcony_l'){
+      /* GERÇEK 3D BALKON TABANI & CAM/AHŞAP KORKULUK */
+      const bw=4.0,bd=id==='balcony_l'?3.0:2.0;
+      addBox(bw,0.22,bd,mainC,0,-0.08,0,0.75);
+      const gMat=new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.32,roughness:0.06,depthWrite:false});
+      const frontG=new T.Mesh(new T.BoxGeometry(bw-0.1,0.98,0.05),gMat);frontG.position.set(0,0.52,bd/2-0.06);g.add(frontG);
+      const leftG=new T.Mesh(new T.BoxGeometry(0.05,0.98,bd-0.1),gMat);leftG.position.set(-bw/2+0.06,0.52,0);g.add(leftG);
+      const rightG=new T.Mesh(new T.BoxGeometry(0.05,0.98,bd-0.1),gMat);rightG.position.set(bw/2-0.06,0.52,0);g.add(rightG);
+      const rCol=id==='balcony_l'?'#4a3728':'#334155';
+      addBox(bw,0.07,0.09,rCol,0,1.02,bd/2-0.06,0.3,0.5);
+      addBox(0.09,0.07,bd,rCol,-bw/2+0.06,1.02,0,0.3,0.5);
+      addBox(0.09,0.07,bd,rCol,bw/2-0.06,1.02,0,0.3,0.5);
+      [[-bw/2+0.06,bd/2-0.06],[bw/2-0.06,bd/2-0.06],[-bw/2+0.06,-bd/2+0.06],[bw/2-0.06,-bd/2+0.06]].forEach(([px,pz])=>addBox(0.08,1.02,0.08,rCol,px,0.52,pz,0.3,0.5));
+    }else if(id==='terrace_pergola'){
+      addBox(4.0,0.12,3.0,'#b08968',0,0.04,0,0.8);
+      [[-1.85,-1.35],[1.85,-1.35],[-1.85,1.35],[1.85,1.35]].forEach(([px,pz])=>addBox(0.14,2.45,0.14,mainC,px,1.25,pz));
+      for(let s=-1.75;s<=1.75;s+=0.5)addBox(0.08,0.1,3.05,mainC,s,2.48,0);
+      [-1.2,0,1.2].forEach(lx=>{const bl=new T.Mesh(new T.SphereGeometry(0.07,8,8),new T.MeshBasicMaterial({color:'#fde047'}));bl.position.set(lx,2.34,0);g.add(bl);});
+      addGlowLight('#fde047',0,2.2,0,9,1.25);
+    }else if(id==='terrace_lounger'){
+      addBox(0.85,0.16,1.95,mainC,0,0.26,0,0.8);
+      const bk=addBox(0.85,0.14,0.68,mainC,0,0.48,-0.78,0.8);bk.rotation.x=0.52;
+      addCyl(0.035,0.035,2.15,'#6b5b4d',0.75,1.08,-0.2,8);
+      const umb=new T.Mesh(new T.ConeGeometry(1.15,0.38,8),mat('#f2ece1',0.8));umb.position.set(0.75,2.12,-0.2);g.add(umb);
+    }else if(id==='terrace_bistro'){
+      addCyl(0.45,0.45,0.06,mainC,0,0.74,0,16);addCyl(0.04,0.04,0.72,'#18181b',0,0.36,0,8);addCyl(0.24,0.24,0.04,'#18181b',0,0.02,0,12);
+      [-0.78,0.78].forEach(cx=>{addBox(0.44,0.06,0.44,mainC,cx,0.44,0);addBox(0.06,0.46,0.44,mainC,cx+(cx<0?-0.2:0.2),0.68,0);addCyl(0.03,0.03,0.42,'#18181b',cx,0.21,0,8);});
+      addCyl(0.06,0.05,0.09,'#faf8f5',-0.14,0.81,0.05,10);addCyl(0.06,0.05,0.09,'#faf8f5',0.14,0.81,-0.05,10);
+    }else if(id==='railing_glass'){
+      addBox(2.0,0.08,0.09,mainC,0,1.02,0,0.3,0.5);addBox(0.08,1.02,0.08,mainC,-0.96,0.51,0,0.3,0.5);addBox(0.08,1.02,0.08,mainC,0.96,0.51,0,0.3,0.5);
+      const gl=new T.Mesh(new T.BoxGeometry(1.86,0.94,0.04),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.32,roughness:0.06,depthWrite:false}));
+      gl.position.set(0,0.5,0);g.add(gl);
+    }else if(id==='railing_wood'){
+      addBox(2.0,0.08,0.1,mainC,0,0.98,0,0.7);addBox(2.0,0.06,0.08,mainC,0,0.14,0,0.7);
+      for(let rx=-0.92;rx<=0.93;rx+=0.23)addBox(0.06,0.92,0.06,mainC,rx,0.52,0,0.7);
+    }else if(id==='console_tbl'){
+      addBox(1.5,0.08,0.42,mainC,0,0.82,0,0.5);
+      [[-0.65,-0.14],[0.65,-0.14],[-0.65,0.14],[0.65,0.14]].forEach(([lx,lz])=>addCyl(0.03,0.025,0.8,'#d4a359',lx,0.4,lz,8));
+      addCyl(0.11,0.08,0.32,'#e6ddd0',-0.35,1.02,0,12);addSph(0.16,'#588157',-0.35,1.24,0);
+      addBox(0.45,0.6,0.04,'#d4a359',0.25,1.35,-0.14,0.2,0.6);
+    }else if(id==='curtain'){
+      addCyl(0.025,0.025,2.5,'#18181b',0,2.52,0,8).rotation.z=Math.PI/2;
+      addBox(0.55,2.45,0.12,mainC,-0.92,1.28,0.04,0.92);addBox(0.55,2.45,0.12,mainC,0.92,1.28,0.04,0.92);
+      const sheer=new T.Mesh(new T.BoxGeometry(1.3,2.4,0.04),new T.MeshStandardMaterial({color:'#faf8f5',transparent:true,opacity:0.42,roughness:0.95,depthWrite:false}));
+      sheer.position.set(0,1.28,0);g.add(sheer);
+    }else if(id==='chandelier'){
+      addCyl(0.025,0.025,0.55,mainC,0,2.35,0,8);
+      const ring=new T.Mesh(new T.TorusGeometry(0.45,0.04,8,20),mat(mainC,0.2,0.75));ring.rotation.x=Math.PI/2;ring.position.y=2.05;g.add(ring);
+      for(let a=0;a<6;a++){const bx=Math.cos(a*1.05)*0.45,bz=Math.sin(a*1.05)*0.45;const bl=new T.Mesh(new T.SphereGeometry(0.065,8,8),new T.MeshBasicMaterial({color:'#fef08a'}));bl.position.set(bx,2.14,bz);g.add(bl);}
+      addGlowLight('#fef08a',0,2.0,0,10,1.4);
+    }else if(id==='plant_monstera'){
+      addCyl(0.24,0.18,0.42,'#c97a63',0,0.21,0,14);addCyl(0.21,0.21,0.05,'#4a3728',0,0.42,0,12);
+      for(let a=0;a<7;a++){const lf=addBox(0.32,0.04,0.48,mainC,Math.cos(a*0.9)*0.24,0.68+(a%3)*0.16,Math.sin(a*0.9)*0.24);lf.rotation.y=-a*0.9;lf.rotation.x=0.38;}
+    }else if(id==='wall_clock'){
+      addCyl(0.38,0.38,0.06,mainC,0,1.75,0,20).rotation.x=Math.PI/2;
+      addCyl(0.32,0.32,0.07,'#faf8f5',0,1.75,0.01,20).rotation.x=Math.PI/2;
+      addBox(0.03,0.18,0.02,'#18181b',0,1.82,0.05);addBox(0.14,0.03,0.02,'#8c3b3b',0.06,1.75,0.05);
+    }else if(id==='beanbag'){
+      addSph(0.52,mainC,0,0.34,0);addSph(0.36,mainC,0,0.58,-0.14);
+    }else if(id==='sideboard'){
+      addBox(1.8,0.75,0.5,mainC,0,0.42,0,0.6);
+      addBox(0.52,0.12,0.4,'#18181b',-0.35,0.86,0,0.3,0.3);addCyl(0.15,0.15,0.02,'#334155',-0.35,0.93,0,16);
+      addBox(0.32,0.42,0.32,'#4a3728',0.48,1.0,0);
+    }else if(id==='bar_counter'){
+      addBox(2.2,1.05,0.65,mainC,0,0.525,0,0.5);addBox(2.3,0.08,0.76,'#faf8f5',0,1.08,0,0.2);
+      [-0.6,0,0.6].forEach(bx=>{addCyl(0.2,0.18,0.07,'#d4a359',bx,0.72,0.58,12);addCyl(0.03,0.03,0.68,'#18181b',bx,0.36,0.58,8);});
+      addGlowLight('#fde047',0,1.3,0,5,0.8);
+    }else if(id==='dining6'){
+      addBox(2.8,0.1,1.25,mainC,0,0.76,0,0.5);
+      [[-1.2,-0.48],[1.2,-0.48],[-1.2,0.48],[1.2,0.48]].forEach(([lx,lz])=>addCyl(0.045,0.035,0.74,'#18181b',lx,0.37,lz,8));
+      [-0.85,0,0.85].forEach(cx=>{[-0.82,0.82].forEach(cz=>{addBox(0.42,0.07,0.42,'#e6ddd0',cx,0.45,cz);addBox(0.42,0.44,0.06,mainC,cx,0.68,cz+(cz<0?-0.19:0.19));});});
+    }else if(id==='study_desk'){
+      addBox(1.6,0.08,0.75,mainC,0,0.75,0,0.5);addBox(0.42,0.72,0.7,mainC,0.56,0.36,0,0.6);addBox(0.08,0.72,0.7,'#18181b',-0.72,0.36,0);
+      addBox(0.52,0.34,0.04,'#334155',-0.15,1.0,-0.18);addBox(0.46,0.03,0.28,'#cbd5e1',-0.15,0.81,0.05);
+      addGlowLight('#fef08a',0.45,1.1,0,4,0.7);
+    }else if(id==='dresser'){
+      addBox(1.3,1.05,0.52,mainC,0,0.525,0,0.6);
+      [0.24,0.54,0.84].forEach(dy=>{addBox(1.18,0.24,0.04,'#faf8f5',0,dy,0.26);addBox(0.18,0.03,0.05,'#d4a359',0,dy,0.29);});
+    }else if(id==='treadmill'){
+      addBox(0.85,0.14,1.95,'#18181b',0,0.08,0,0.6);addBox(0.68,0.03,1.7,'#334155',0,0.16,0);
+      addBox(0.08,1.15,0.08,mainC,-0.38,0.65,-0.82);addBox(0.08,1.15,0.08,mainC,0.38,0.65,-0.82);
+      addBox(0.84,0.26,0.28,mainC,0,1.22,-0.82);
+    }else if(id==='jacuzzi'){
+      addBox(2.2,0.72,2.2,mainC,0,0.36,0,0.2);
+      const jw=addBox(1.9,0.14,1.9,'#38bdf8',0,0.68,0,0.08,0.2,0.85);animWaters.push(jw);
+      addGlowLight('#38bdf8',0,0.9,0,6,1.1);
+    }else if(id==='car_modern'){
+      /* MODERN AİLE ARABASI (BAHÇE / ÇİT DIŞI SOKAK İÇİN!) */
+      addBox(2.05,0.58,4.3,mainC,0,0.52,0,0.22,0.45);
+      addBox(1.82,0.54,2.15,mainC,0,1.02,-0.15,0.22,0.45);
+      addBox(1.72,0.44,1.95,'#bae6fd',0,1.02,-0.15,0.08,0.3,0.65);
+      [[-1.02,-1.3],[1.02,-1.3],[-1.02,1.3],[1.02,1.3]].forEach(([wx,wz])=>{
+        const wh=addCyl(0.34,0.34,0.22,'#18181b',wx,0.34,wz,14);wh.rotation.z=Math.PI/2;
+      });
+      addBox(0.36,0.14,0.06,'#fef08a',-0.68,0.55,2.16);addBox(0.36,0.14,0.06,'#fef08a',0.68,0.55,2.16);
+      addBox(0.36,0.12,0.06,'#dc2626',-0.68,0.55,-2.16);addBox(0.36,0.12,0.06,'#dc2626',0.68,0.55,-2.16);
+      addGlowLight('#fef08a',0,0.6,2.5,6,0.9);
+    }else if(id==='street_lamp'){
+      addCyl(0.14,0.2,0.28,mainC,0,0.14,0,10);addCyl(0.05,0.07,2.85,mainC,0,1.52,0,10);
+      const glb=new T.Mesh(new T.SphereGeometry(0.22,12,10),new T.MeshStandardMaterial({color:'#fef08a',emissive:'#f59e0b',emissiveIntensity:0.85}));
+      glb.position.set(0,3.05,0);g.add(glb);addGlowLight('#fef08a',0,3.0,0,12,1.5);
+    }else if(id==='park_bench'){
+      addBox(1.8,0.09,0.54,mainC,0,0.45,0,0.7);addBox(1.8,0.42,0.08,mainC,0,0.72,-0.24,0.7);
+      [-0.78,0.78].forEach(lx=>addBox(0.08,0.45,0.5,'#18181b',lx,0.225,0));
+    }else if(id==='mailbox'){
+      addBox(0.36,1.15,0.36,'#cbd5e1',0,0.575,0,0.85);addBox(0.42,0.32,0.46,mainC,0,1.25,0,0.35,0.3);
+    }else if(id==='guest_couple'){
+      addCyl(0.16,0.22,0.68,mainC,-0.3,0.52,0,12);addSph(0.17,'#fed7aa',-0.3,1.05,0);addSph(0.175,'#6b5b4d',-0.3,1.1,-0.03);
+      addCyl(0.18,0.18,0.72,'#355070',0.3,0.56,0,12);addSph(0.17,'#fed7aa',0.3,1.12,0);addSph(0.16,'#18181b',0.3,1.19,-0.02);
+    }else if(id==='walk_person'){
+      addCyl(0.17,0.19,0.7,mainC,0,0.54,0,12);addSph(0.17,'#fed7aa',0,1.08,0);addSph(0.17,'#4a3728',0,1.14,-0.02);
     }else{
       addBox(1.0,0.8,1.0,mainC,0,0.4,0);
     }
@@ -1111,23 +1293,36 @@
     );
     slab.position.set(0,-0.12,0);slab.receiveShadow=true;fg.add(slab);
 
-    /* Kat 1: Çok Daha Geniş Ön & Yan Bahçe */
+    /* Kat 1: Geniş Bahçe + Çit Dışı Kaldırım & Sokak (Her Yere Eşya & İnsan Konabilir!) */
     if(floorIndex===0&&fd.garden){
       const lawn=new T.Mesh(
-        new T.BoxGeometry(ROOM_W+10,0.2,ROOM_D+12),
+        new T.BoxGeometry(ROOM_W+18,0.2,ROOM_D+12),
         new T.MeshStandardMaterial({map:makeFloorTexture('grass'),roughness:0.95})
       );
-      lawn.position.set(0,-0.16,3.8);lawn.receiveShadow=true;fg.add(lawn);
+      lawn.position.set(0,-0.16,2.2);lawn.receiveShadow=true;fg.add(lawn);
+      /* Çit dışı kaldırım & sokak yolu */
+      const sidewalk=new T.Mesh(new T.BoxGeometry(ROOM_W+18,0.22,2.2),new T.MeshStandardMaterial({color:'#d6d3d1',roughness:0.9}));
+      sidewalk.position.set(0,-0.15,14.8);sidewalk.receiveShadow=true;fg.add(sidewalk);
+      const road=new T.Mesh(new T.BoxGeometry(ROOM_W+18,0.18,4.0),new T.MeshStandardMaterial({color:'#334155',roughness:0.95}));
+      road.position.set(0,-0.17,17.8);road.receiveShadow=true;fg.add(road);
+      for(let rx=-15;rx<=15;rx+=4.2){
+        const dash=new T.Mesh(new T.BoxGeometry(1.9,0.02,0.14),new T.MeshStandardMaterial({color:'#f8fafc'}));
+        dash.position.set(rx,-0.07,17.8);fg.add(dash);
+      }
       for(let s=0;s<5;s++){
         const st=new T.Mesh(new T.BoxGeometry(1.7,0.06,0.75),new T.MeshStandardMaterial({color:'#cbd5e1',roughness:0.85}));
         st.position.set(0,-0.04,7.8+s*1.15);st.receiveShadow=true;fg.add(st);
       }
-      for(let fx=-13.5;fx<=13.5;fx+=1.8){
-        const p=new T.Mesh(new T.BoxGeometry(0.12,0.68,0.12),new T.MeshStandardMaterial({color:'#f8fafc'}));
+      /* Ön Çit (Ortada Açık Bahçe Kapısı!) */
+      for(let fx=-14.4;fx<=14.4;fx+=1.8){
+        if(Math.abs(fx)<1.5)continue;
+        const p=new T.Mesh(new T.BoxGeometry(0.12,0.68,0.12),new T.MeshStandardMaterial({color:'#f2ece1'}));
         p.position.set(fx,0.28,13.6);fg.add(p);
       }
-      const rail=new T.Mesh(new T.BoxGeometry(27.4,0.08,0.08),new T.MeshStandardMaterial({color:'#f8fafc'}));
-      rail.position.set(0,0.48,13.6);fg.add(rail);
+      const railL=new T.Mesh(new T.BoxGeometry(12.8,0.08,0.08),new T.MeshStandardMaterial({color:'#f2ece1'}));
+      railL.position.set(-8.1,0.48,13.6);fg.add(railL);
+      const railR=new T.Mesh(new T.BoxGeometry(12.8,0.08,0.08),new T.MeshStandardMaterial({color:'#f2ece1'}));
+      railR.position.set(8.1,0.48,13.6);fg.add(railR);
     }
 
     /* Üst Kattan Gelen Merdiven Boşluğu Göstergesi (Alt Katta Merdiven Varsa!) */
@@ -1155,21 +1350,54 @@
       const topRail=new T.Mesh(new T.BoxGeometry(ROOM_W+0.1,0.08,0.12),trimMat);topRail.position.set(0,1.02,-ROOM_D/2);fg.add(topRail);
     }else{
       const wh=2.68;
-      /* Arka Duvar: Eğer kullanıcı ayrı cam/pencere koyduysa veya Şeffaf Dış Cephe açıksa camdan içerisi dışarıdan görünür! */
-      const hasBackWin=fd.items.some(it=>(it.id==='win_pano'||it.id==='glass_wall'||it.id==='win_balcony')&&it.z<=-ROOM_D/2+1.2);
-      if(hasBackWin||fd.extGlass){
-        /* Dışarıdan bakıldığında içi görünen cam cepheli modern arka duvar */
-        const sideW=ROOM_W*0.26;
-        const bwL=new T.Mesh(new T.BoxGeometry(sideW,wh,0.22),wMat);bwL.position.set(-ROOM_W/2+sideW/2,wh/2,-ROOM_D/2-0.05);bwL.receiveShadow=true;fg.add(bwL);
-        const bwR=new T.Mesh(new T.BoxGeometry(sideW,wh,0.22),wMat);bwR.position.set(ROOM_W/2-sideW/2,wh/2,-ROOM_D/2-0.05);bwR.receiveShadow=true;fg.add(bwR);
-        const bwTop=new T.Mesh(new T.BoxGeometry(ROOM_W-sideW*2,0.42,0.22),wMat);bwTop.position.set(0,wh-0.21,-ROOM_D/2-0.05);fg.add(bwTop);
-        const bwBot=new T.Mesh(new T.BoxGeometry(ROOM_W-sideW*2,0.42,0.22),wMat);bwBot.position.set(0,0.21,-ROOM_D/2-0.05);fg.add(bwBot);
-        const extG=new T.Mesh(new T.BoxGeometry(ROOM_W-sideW*2,wh-0.84,0.06),new T.MeshStandardMaterial({color:'#bae6fd',transparent:true,opacity:0.22,roughness:0.05,depthWrite:false}));
-        extG.position.set(0,wh/2,-ROOM_D/2-0.05);fg.add(extG);
-      }else{
-        const bw=new T.Mesh(new T.BoxGeometry(ROOM_W+0.2,wh,0.22),wMat);bw.position.set(0,wh/2,-ROOM_D/2-0.05);bw.receiveShadow=true;bw.castShadow=true;fg.add(bw);
-      }
-      const lw=new T.Mesh(new T.BoxGeometry(0.22,wh,ROOM_D+0.2),wMat);lw.position.set(-ROOM_W/2-0.05,wh/2,0);lw.receiveShadow=true;lw.castShadow=true;fg.add(lw);
+      /* DİNAMİK PENCERE BOŞLUKLU DIŞ DUVARLAR: Nereye pencere koyarsan duvar oradan gerçekçi şekilde açılır! */
+      const winSpec=it=>{
+        const c=CATALOG.find(x=>x.id===it.id);if(!c||!c.isWin)return null;
+        const w=c.winW||(it.id==='win_pano'?3.0:2.2);
+        const sill=it.id==='win_std'?0.78:(it.id==='win_arch'?0.68:0);
+        const head=it.id==='win_std'?2.28:(it.id==='win_bay'?2.54:wh);
+        return {w,sill,head};
+      };
+      const buildSegmentedWall=(len,holes,isBack)=>{
+        const half=len/2;
+        holes.sort((a,b)=>a.s-b.s);
+        const merged=[];
+        holes.forEach(h=>{
+          const cs=Math.max(-half,h.s),ce=Math.min(half,h.e);
+          if(ce<=cs)return;
+          if(merged.length&&cs<=merged[merged.length-1].e+0.05){
+            const prev=merged[merged.length-1];
+            prev.e=Math.max(prev.e,ce);prev.sill=Math.min(prev.sill,h.sill);prev.head=Math.max(prev.head,h.head);
+          }else merged.push({s:cs,e:ce,sill:h.sill,head:h.head});
+        });
+        let cursor=-half;
+        const addBoxWall=(a,b,y0,y1)=>{
+          const segW=b-a,segH=y1-y0;if(segW<0.08||segH<0.06)return;
+          const mid=(a+b)/2,ym=(y0+y1)/2;
+          const m=isBack
+            ?new T.Mesh(new T.BoxGeometry(segW,segH,0.22),wMat)
+            :new T.Mesh(new T.BoxGeometry(0.22,segH,segW),wMat);
+          if(isBack)m.position.set(mid,ym,-ROOM_D/2-0.05);
+          else m.position.set(-ROOM_W/2-0.05,ym,mid);
+          m.receiveShadow=true;m.castShadow=true;fg.add(m);
+        };
+        merged.forEach(h=>{
+          addBoxWall(cursor,h.s,0,wh);
+          if(h.sill>0.05)addBoxWall(h.s,h.e,0,h.sill);
+          if(h.head<wh-0.05)addBoxWall(h.s,h.e,h.head,wh);
+          cursor=h.e;
+        });
+        addBoxWall(cursor,half,0,wh);
+      };
+      const backHoles=[],leftHoles=[];
+      fd.items.forEach(it=>{
+        const sp=winSpec(it);if(!sp)return;
+        const rot=(it.rot||0)%2;
+        if(rot===0&&it.z<=-ROOM_D/2+0.95)backHoles.push({s:it.x-sp.w/2+0.06,e:it.x+sp.w/2-0.06,sill:sp.sill,head:sp.head});
+        else if(rot===1&&it.x<=-ROOM_W/2+0.95)leftHoles.push({s:it.z-sp.w/2+0.06,e:it.z+sp.w/2-0.06,sill:sp.sill,head:sp.head});
+      });
+      buildSegmentedWall(ROOM_W+0.2,backHoles,true);
+      buildSegmentedWall(ROOM_D+0.2,leftHoles,false);
       const rw=new T.Mesh(new T.BoxGeometry(0.2,0.42,ROOM_D),wMat);rw.position.set(ROOM_W/2+0.04,0.21,0);fg.add(rw);
       const bTrim=new T.Mesh(new T.BoxGeometry(ROOM_W,0.14,0.05),trimMat);bTrim.position.set(0,0.07,-ROOM_D/2+0.08);fg.add(bTrim);
       const lTrim=new T.Mesh(new T.BoxGeometry(0.05,0.14,ROOM_D),trimMat);lTrim.position.set(-ROOM_W/2+0.08,0.07,0);fg.add(lTrim);
@@ -1401,12 +1629,12 @@
         if(raycaster.ray.intersectPlane(floorPlane,hitVec)){
           const fd=getFD(),it=fd.items.find(x=>x.uid===dragUid),m=meshByUid.get(dragUid);
           if(it&&m){
-            const catItem=CATALOG.find(z=>z.id===it.id);
-            const st=(catItem&&catItem.snap1)?1.0:snapStep;
-            const maxZ=(curFloor===0&&fd.garden)?12.8:(ROOM_D/2-0.6);
-            const maxX=(curFloor===0&&fd.garden)?13.2:(ROOM_W/2-0.6);
-            const nx=Math.round(Math.max(-maxX,Math.min(maxX,hitVec.x+dragOff.x))/st)*st;
-            const nz=Math.round(Math.max(-ROOM_D/2+0.4,Math.min(maxZ,hitVec.z+dragOff.z))/st)*st;
+            const st=snapStep;
+            const isG=(curFloor===0&&fd.garden);
+            const minX=isG?-18.5:(-ROOM_W/2-3.2),maxX=isG?18.5:(ROOM_W/2+3.2);
+            const minZ=isG?-10.2:(-ROOM_D/2-0.2),maxZ=isG?18.8:(ROOM_D/2+3.2);
+            const nx=Math.round(Math.max(minX,Math.min(maxX,hitVec.x+dragOff.x))/st)*st;
+            const nz=Math.round(Math.max(minZ,Math.min(maxZ,hitVec.z+dragOff.z))/st)*st;
             it.x=nx;it.z=nz;
             m.position.set(nx,0.14,nz);
             updateSelectionRing();renderNow();
@@ -1419,7 +1647,10 @@
       if(gridHelper)gridHelper.visible=false;
       if(mode==='drag'&&dragUid){
         const m=meshByUid.get(dragUid);if(m)m.position.y=0;
-        if(renderer)renderer.shadowMap.needsUpdate=true;
+        const fd=getFD(),it=fd&&fd.items.find(x=>x.uid===dragUid);
+        const catIt=it&&CATALOG.find(z=>z.id===it.id);
+        if(catIt&&catIt.isWin)rebuild3DScene();
+        else if(renderer)renderer.shadowMap.needsUpdate=true;
         save();
       }else if(mode==='orbit'&&!moved&&selectedUid){
         selectedUid=null;updateSelectionRing();refreshUIOnly();
@@ -1516,7 +1747,7 @@
         <button type="button" class="a3-btn ${showAllFloors?'gold':''}" onclick="ARCH4.allFloors()">🏢 Tüm 4 Kat</button>
       </div>
       <div class="a3-grp">
-        <button type="button" class="a3-btn ${snapStep===1.0?'green':''}" title="Yapboz Simetri Kilidi" onclick="ARCH4.toggleSnap()">🧲 ${snapStep===1.0?'Simetri: 1m':'İnce: 0.5m'}</button>
+        <button type="button" class="a3-btn ${snapStep<=0.25?'green':''}" title="Yerleştirme Hassasiyeti" onclick="ARCH4.toggleSnap()">🧲 ${snapStep===0.05?'Serbest (5cm)':(snapStep===0.25?'İnce (25cm)':(snapStep===0.5?'Orta (50cm)':'Blok (1m)'))}</button>
         <button type="button" class="a3-btn ${timeMode==='day'?'blue':''}" onclick="ARCH4.time('day')">☀️</button>
         <button type="button" class="a3-btn ${timeMode==='sunset'?'gold':''}" onclick="ARCH4.time('sunset')">🌇</button>
         <button type="button" class="a3-btn ${timeMode==='night'?'active':''}" onclick="ARCH4.time('night')">🌙</button>
@@ -1538,10 +1769,10 @@
             <strong>✨ Seçili: ${f.ic} ${f.n}</strong>
             <div class="a3-grp">
               ${stairBtn}
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,-0.5)">⬆️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,0.5)">⬇️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(-0.5,0)">⬅️</button>
-              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0.5,0)">➡️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,-1)">⬆️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(0,1)">⬇️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(-1,0)">⬅️</button>
+              <button type="button" class="a3-btn" style="padding:3px 7px;min-height:29px" onclick="ARCH4.nudge(1,0)">➡️</button>
               <button type="button" class="a3-btn" style="padding:4px 8px;min-height:29px" onclick="ARCH4.undo()">↩️ Geri Al</button>
               <button type="button" class="a3-btn" style="padding:4px 8px;min-height:29px" onclick="ARCH4.cloneSel()">📋</button>
               ${curFloor<3?`<button type="button" class="a3-btn" style="padding:4px 7px;min-height:29px" onclick="ARCH4.moveFloor(1)">Kat+</button>`:''}
@@ -1549,7 +1780,7 @@
               <button type="button" class="a3-btn danger" style="padding:4px 8px;min-height:29px" onclick="ARCH4.delSel()">🗑️</button>
             </div>
           </div>
-          ${f.colorable?`<div class="a3-swatches">${ITEM_COLORS.map(c=>`<span class="a3-sw ${it.col===c?'sel':''}" style="background:${c}" onclick="ARCH4.colSel('${c}')"></span>`).join('')}</div>`:''}
+          ${f.colorable?`<div class="a3-swatches">${ITEM_COLORS.map(c=>`<span class="a3-sw ${it.col===c?'sel':''}" style="background:${c}" onclick="ARCH4.colSel('${c}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Renk Seç" value="${it.col||'#9c6644'}" onchange="ARCH4.colSel(this.value)"/></div>`:''}
         </div>`;
       }else{
         selSlot.innerHTML=`<div class="a3-sel-row" style="margin-top:7px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:11px;font-size:.73rem">
@@ -1571,10 +1802,10 @@
         <button type="button" class="a3-btn ${sideMode==='list'?'active':''}" style="flex:1" onclick="ARCH4.side('list')">📋 (${fd.items.length})</button>
       </div>`;
       if(sideMode==='furn'){
-        const cats=[['salon','🛋️ Salon'],['sinema','🎬 Sinema'],['mutfak','🍳 Mutfak'],['yatak','🛏️ Yatak'],['banyo','🚿 Banyo'],['cocuk','🧸 Çocuk'],['aile','👨‍👩‍👧‍👦 Aile & Pati'],['bahce','🌿 Bahçe'],['yapi','🧱 Duvar & Cam']];
+        const cats=[['salon','🛋️ Salon'],['sinema','🎬 Sinema'],['mutfak','🍳 Mutfak'],['yatak','🛏️ Yatak'],['banyo','🚿 Banyo'],['cocuk','🧸 Çocuk'],['aile','👨‍👩‍👧‍👦 Aile & Pati'],['bahce','🌿 Bahçe & Sokak'],['balkon','🏙️ Balkon & Teras'],['yapi','🧱 Duvar & Pencere']];
         const cBar=`<div class="a3-cats">${cats.map(([k,l])=>`<button type="button" class="a3-cat ${cat===k?'active':''}" onclick="ARCH4.cat('${k}')">${l}</button>`).join('')}</div>`;
         const cards=CATALOG.filter(x=>x.cat===cat).map(f=>`<button type="button" class="a3-card" onclick="ARCH4.add3D('${f.id}')">
-          <div><strong>${f.ic} ${f.n}</strong><div style="font-size:.64rem;color:#64748b">${f.colorable?'🎨 24 Renk ':''}${f.light?'💡 Işıklı ':''}${f.isWin?'🪟 Şeffaf':''}</div></div>
+          <div><strong>${f.ic} ${f.n}</strong><div style="font-size:.64rem;color:#64748b">${f.colorable?'🎨 36+ Renk ':''}${f.light?'💡 Işıklı ':''}${f.isWin?'🪟 Şeffaf':''}</div></div>
           <strong style="color:#be185d">${f.cost===0?'Ücretsiz':'+'+fmtTL(f.cost)}</strong>
         </button>`).join('');
         sideSlot.innerHTML=`${modeTabs}${cBar}<div class="a3-grid-items">${cards}</div>`;
@@ -1586,9 +1817,9 @@
         sideSlot.innerHTML=`${modeTabs}<p style="font-size:.71rem;color:#475569;margin-bottom:6px">Tek tıkla tam donanımlı hazır 3D odayı aktif kata yerleştir (sonra her parçayı ayrı ayrı taşıyıp renklendirebilirsin):</p><div style="display:grid;gap:6px">${rCards}</div>`;
       }else if(sideMode==='style'){
         sideSlot.innerHTML=`${modeTabs}
-          <strong style="font-size:.78rem;display:block;margin-bottom:4px">🧱 Kat ${curFloor+1} Duvar Rengi (24 Renk)</strong>
-          <div class="a3-swatches">${RICH_PAL.map(w=>`<span class="a3-sw ${fd.wallCol===w.id?'sel':''}" style="background:${w.id}" title="${w.n}" onclick="ARCH4.wallCol('${w.id}')"></span>`).join('')}</div>
-          <div style="margin:7px 0"><button type="button" class="a3-btn ${fd.extGlass?'blue':''}" style="width:100%" onclick="ARCH4.toggleExtGlass()">🪟 Dış Cephe Cam Görünümü: ${fd.extGlass?'AÇIK (İçi Görünür)':'KAPALI (Tam Duvar)'}</button></div>
+          <strong style="font-size:.78rem;display:block;margin-bottom:4px">🧱 Kat ${curFloor+1} Duvar Rengi (36 Doğal Ton + Özel Renk)</strong>
+          <div class="a3-swatches">${RICH_PAL.map(w=>`<span class="a3-sw ${fd.wallCol===w.id?'sel':''}" style="background:${w.id}" title="${w.n}" onclick="ARCH4.wallCol('${w.id}')"></span>`).join('')}<input type="color" class="a3-color-pick" title="Özel Duvar Rengi Seç" value="${fd.wallCol||'#f2ece1'}" onchange="ARCH4.wallCol(this.value)"/></div>
+          <p style="font-size:.69rem;color:#475569;margin:4px 0 8px">💡 <strong>Pencere İpucu:</strong> "🧱 Duvar & Pencere" sekmesinden dilediğin pencereyi dış duvarlara koy; duvar otomatik açılır!</p>
           <strong style="font-size:.78rem;display:block;margin:8px 0 4px">🧶 Zemine Renkli Halı Ekle</strong>
           <div class="a3-grp" style="margin-bottom:8px">
             <button type="button" class="a3-btn pink" style="flex:1" onclick="ARCH4.add3D('rug')">🧶 Büyük Halı</button>
@@ -1658,7 +1889,7 @@
       }).join('');
       root.innerHTML=`<div style="text-align:center;margin-bottom:12px">
         <h3 style="color:#0f172a;margin-bottom:4px">🏡 4 Katlı 3D Gelecek Evimizi Birlikte Tasarlayalım</h3>
-        <p style="font-size:.85rem;color:#475569">Geniş 20×14m katlar, yapboz duvarlar, şeffaf camlar, sinema odası, minyatür çocuklar & kediler ve 24 zengin renk paleti!</p>
+        <p style="font-size:.85rem;color:#475569">Geniş 20×14m katlar, yapboz duvarlar, şeffaf camlar, sinema odası, minyatür çocuklar & kediler ve 36 doğal renk paleti + sınırsız renk seçici!</p>
         <div style="margin:9px 0;display:flex;justify-content:center;gap:6px;flex-wrap:wrap">${slots}</div>
         <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
           <button type="button" class="a3-btn ${!freeMode?'active':''}" onclick="ARCH4.setMode(false)">💰 Dengeli Görev & Bütçe Modu</button>
@@ -1719,7 +1950,7 @@
     backToPicker:function(){P=null;selectedUid=null;renderFull();},
     floor:function(idx){curFloor=idx;showAllFloors=false;selectedUid=null;rebuild3DScene();refreshUIOnly();},
     allFloors:function(){showAllFloors=!showAllFloors;selectedUid=null;camRadius=showAllFloors?34:26;rebuild3DScene();refreshUIOnly();},
-    toggleSnap:function(){snapStep=snapStep===1.0?0.5:1.0;praise(snapStep===1.0?"🧲 Simetri Kilidi: 1.0m (Yapboz Modu)":"✨ İnce Yerleştirme: 0.5m");refreshUIOnly();},
+    toggleSnap:function(){const modes=[0.05,0.25,0.5,1.0];snapStep=modes[(modes.indexOf(snapStep)+1)%modes.length];const lbl=snapStep===0.05?"✨ Serbest Mod (5cm — Sıfır Boşluk!)":(snapStep===0.25?"🧲 İnce Hassasiyet (25cm)":(snapStep===0.5?"🧲 Orta Grid (50cm)":"🧲 Blok Modu (1m)"));praise(lbl);refreshUIOnly();},
     toggleExtGlass:function(){if(!P)return;pushUndo();getFD().extGlass=!getFD().extGlass;save();rebuild3DScene();refreshUIOnly();},
     walkStairs:function(){
       if(!P)return;
@@ -1754,11 +1985,17 @@
       if(!P||!selectedUid)return;
       const fd=getFD(),it=fd.items.find(x=>x.uid===selectedUid),m=meshByUid.get(selectedUid);
       if(!it||!m)return;
-      const maxZ=(curFloor===0&&fd.garden)?12.8:(ROOM_D/2-0.6);
-      const maxX=(curFloor===0&&fd.garden)?13.2:(ROOM_W/2-0.6);
-      it.x=Math.max(-maxX,Math.min(maxX,it.x+dx));
-      it.z=Math.max(-ROOM_D/2+0.4,Math.min(maxZ,it.z+dz));
-      m.position.set(it.x,0,it.z);updateSelectionRing();save();
+      const step=Math.max(0.1,snapStep);
+      const isG=(curFloor===0&&fd.garden);
+      const minX=isG?-18.5:(-ROOM_W/2-3.2),maxX=isG?18.5:(ROOM_W/2+3.2);
+      const minZ=isG?-10.2:(-ROOM_D/2-0.2),maxZ=isG?18.8:(ROOM_D/2+3.2);
+      it.x=Math.round(Math.max(minX,Math.min(maxX,it.x+dx*step))*100)/100;
+      it.z=Math.round(Math.max(minZ,Math.min(maxZ,it.z+dz*step))*100)/100;
+      m.position.set(it.x,0,it.z);
+      const catIt=CATALOG.find(z=>z.id===it.id);
+      if(catIt&&catIt.isWin)rebuild3DScene();
+      else updateSelectionRing();
+      save();
     },
     addPresetRoom:function(prId){
       if(!P)return;
@@ -1795,8 +2032,9 @@
       const fd=getFD();
       const uid=Math.random().toString(36).slice(2,9);
       const isGarden=f.cat==='bahce'&&curFloor===0&&fd.garden;
+      const isBalc=Boolean(f.isBalcony);
       const sx=(Math.floor(Math.random()*7)-3)*1.0;
-      const sz=isGarden?9.5:(Math.floor(Math.random()*5)-2)*1.0;
+      const sz=isGarden?(f.id==='car_modern'||f.id==='street_lamp'?16.2:10.0):(isBalc?(ROOM_D/2+1.0):(f.isWin?(-ROOM_D/2+0.1):(Math.floor(Math.random()*5)-2)*1.0));
       fd.items.push({uid,id:f.id,x:sx,z:sz,rot:0,col:f.col});
       selectedUid=uid;
       if(!P.free)P.spent+=f.cost;
@@ -1804,7 +2042,7 @@
       else if(f.isWin)comment=`🪟 Doğa: 'Camı koyduk — kamerayı dışarıya çevirince içerisi net görünüyor!'`;
       else if(f.isStair)comment=`🪜 Fatih: 'Merdiveni seçip "Merdivenden Kat Çık" tuşuna basabilirsin!'`;
       else if(f.cat==='aile')comment=`💛 Doğa: 'Minyatür ailemiz ve patili dostlarımızla ev şenlendi!'`;
-      else praise(`✨ ${f.n} eklendi — 3D zeminde sürükleyip 24 renkten seçebilirsin!`);
+      else praise(`✨ ${f.n} eklendi — 3D zeminde sürükleyip 36+ renkten seçebilirsin!`);
       checkGoals();save();rebuild3DScene(uid);refreshUIOnly();
     },
     rotSel:function(){
@@ -1812,6 +2050,8 @@
       const it=getFD().items.find(x=>x.uid===selectedUid);if(!it)return;
       pushUndo();it.rot=((it.rot||0)+1)%4;
       const m=meshByUid.get(selectedUid);if(m)m.rotation.y=it.rot*(Math.PI/2);
+      const catIt=CATALOG.find(z=>z.id===it.id);
+      if(catIt&&catIt.isWin)rebuild3DScene();
       save();
     },
     colSel:function(c){
@@ -1826,7 +2066,8 @@
       if(!P.free&&P.spent+f.cost>P.budget){praise("Bütçe yetersiz!");return;}
       pushUndo();
       const uid=Math.random().toString(36).slice(2,9);
-      fd.items.push({uid,id:it.id,x:Math.min(8,it.x+2.0),z:it.z,rot:it.rot,col:it.col});
+      const isG=(curFloor===0&&fd.garden),maxX=isG?18.0:(ROOM_W/2+2.5);
+      fd.items.push({uid,id:it.id,x:Math.min(maxX,it.x+1.5),z:it.z,rot:it.rot,col:it.col});
       selectedUid=uid;if(!P.free)P.spent+=f.cost;
       checkGoals();save();rebuild3DScene(uid);refreshUIOnly();
     },
