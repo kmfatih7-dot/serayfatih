@@ -700,6 +700,7 @@
   const slotKey=s=>'arch4_3d_v16_'+s;
   let P=null,curFloor=0,showAllFloors=false,sideMode='furn',cat='salon',timeMode='day',freeMode=false,goalTab='couple';
   let snapStep=0.25; /* Hassas yerleştirme: 0.05 / 0.25 / 0.5 / 1.0m */
+  let camTool='edit'; /* 'edit': Eşya + Boşluktan 360°, 'orbit': Sadece 360° Döndür, 'pan': Sahneyi Kaydır */
   let selectedUid=null,undoStack=[],workspaceMounted=false;
   let comment="🌸 Doğa: '4 katlı dev evimiz hazır! Duvarları yapboz gibi diz, cam ekle dışarıdan içeriyi izle, sinema odası ve çocuk odası kur!'";
 
@@ -1641,10 +1642,12 @@
 
   function updateCameraPos(){
     if(!camera)return;
+    camTarget.x=Math.max(-22,Math.min(22,camTarget.x));
+    camTarget.z=Math.max(-16,Math.min(22,camTarget.z));
     const x=camTarget.x+camRadius*Math.sin(camPhi)*Math.sin(camTheta);
     const y=camTarget.y+camRadius*Math.cos(camPhi);
     const z=camTarget.z+camRadius*Math.sin(camPhi)*Math.cos(camTheta);
-    camera.position.set(x,Math.max(2.2,y),z);
+    camera.position.set(x,Math.max(0.9,y),z);
     camera.lookAt(camTarget.x,camTarget.y,camTarget.z);
   }
 
@@ -1739,30 +1742,45 @@
     };
 
     const dom=renderer.domElement;
+    dom.oncontextmenu=e=>e.preventDefault();
+    dom.ondblclick=e=>{
+      getNDC(e.clientX,e.clientY);
+      raycaster.setFromCamera(pt,camera);
+      if(raycaster.ray.intersectPlane(floorPlane,hitVec)){
+        camTarget.x=hitVec.x;camTarget.z=hitVec.z;
+        if(camRadius>14)camRadius=12;
+        updateCameraPos();renderNow();
+      }
+    };
     dom.onpointerdown=e=>{
       e.preventDefault();
       try{dom.setPointerCapture(e.pointerId);}catch(err){}
       startX=e.clientX;startY=e.clientY;moved=false;
+      /* Sağ tık, orta tık, Shift+sürükle veya Kaydır modu -> Sahneyi özgürce kaydır (Pan)! */
+      if(e.button===2||e.button===1||e.shiftKey||camTool==='pan'){
+        mode='pan';vp.classList.add('dragging');return;
+      }
+      /* Kamera-Döndür modu -> Eşyalara takılmadan her yerden tutup 360° çevir! */
+      if(camTool==='orbit'||showAllFloors){
+        mode='orbit';vp.classList.add('dragging');return;
+      }
       getNDC(e.clientX,e.clientY);
       raycaster.setFromCamera(pt,camera);
-
-      if(!showAllFloors){
-        const hits=raycaster.intersectObjects(Array.from(meshByUid.values()),true);
-        if(hits.length>0&&hits[0].object.userData.uid){
-          const uid=hits[0].object.userData.uid;
-          selectedUid=uid;dragUid=uid;mode='drag';
-          vp.classList.add('dragging');
-          if(gridHelper)gridHelper.visible=true;
-          const m=meshByUid.get(uid);
-          if(m){
-            m.position.y=0.14;
-            if(raycaster.ray.intersectPlane(floorPlane,hitVec))dragOff={x:m.position.x-hitVec.x,z:m.position.z-hitVec.z};
-          }
-          pushUndo();
-          updateSelectionRing();
-          refreshUIOnly();
-          return;
+      const hits=raycaster.intersectObjects(Array.from(meshByUid.values()),true);
+      if(hits.length>0&&hits[0].object.userData.uid){
+        const uid=hits[0].object.userData.uid;
+        selectedUid=uid;dragUid=uid;mode='drag';
+        vp.classList.add('dragging');
+        if(gridHelper)gridHelper.visible=true;
+        const m=meshByUid.get(uid);
+        if(m){
+          m.position.y=0.14;
+          if(raycaster.ray.intersectPlane(floorPlane,hitVec))dragOff={x:m.position.x-hitVec.x,z:m.position.z-hitVec.z};
         }
+        pushUndo();
+        updateSelectionRing();
+        refreshUIOnly();
+        return;
       }
       mode='orbit';vp.classList.add('dragging');
     };
@@ -1772,8 +1790,16 @@
       const dx=e.clientX-startX,dy=e.clientY-startY;
       if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
       if(mode==='orbit'){
-        camTheta-=dx*0.0085;
-        camPhi=Math.max(0.25,Math.min(1.42,camPhi-dy*0.0075));
+        camTheta-=dx*0.011;
+        camPhi=Math.max(0.12,Math.min(1.52,camPhi-dy*0.0085));
+        startX=e.clientX;startY=e.clientY;
+        updateCameraPos();renderNow();
+      }else if(mode==='pan'){
+        const sp=camRadius*0.0022;
+        const rx=Math.cos(camTheta),rz=-Math.sin(camTheta);
+        const fx=-Math.sin(camTheta),fz=-Math.cos(camTheta);
+        camTarget.x+=(-dx*rx+dy*fx)*sp;
+        camTarget.z+=(-dx*rz+dy*fz)*sp;
         startX=e.clientX;startY=e.clientY;
         updateCameraPos();renderNow();
       }else if(mode==='drag'&&dragUid){
@@ -1808,7 +1834,7 @@
           else{if(renderer)renderer.shadowMap.needsUpdate=true;renderNow();}
           save();
         }
-      }else if(mode==='orbit'&&!moved&&selectedUid){
+      }else if(mode==='orbit'&&!moved&&selectedUid&&camTool==='edit'){
         selectedUid=null;updateSelectionRing();refreshUIOnly();
       }
       mode=null;dragUid=null;vp.classList.remove('dragging');
@@ -1816,7 +1842,22 @@
     dom.onpointerup=endPtr;
     dom.onpointercancel=endPtr;
 
-    dom.onwheel=e=>{e.preventDefault();camRadius=Math.max(9,Math.min(46,camRadius+e.deltaY*0.016));updateCameraPos();renderNow();};
+    /* İmlecin olduğu yere doğru akıllı yakınlaştırma (Zoom-to-Cursor)! */
+    dom.onwheel=e=>{
+      e.preventDefault();
+      const prevR=camRadius;
+      camRadius=Math.max(3.5,Math.min(54,camRadius+e.deltaY*0.018));
+      if(camRadius<prevR){
+        getNDC(e.clientX,e.clientY);
+        raycaster.setFromCamera(pt,camera);
+        if(raycaster.ray.intersectPlane(floorPlane,hitVec)){
+          const factor=Math.min(0.22,(prevR-camRadius)/Math.max(8,prevR));
+          camTarget.x+=(hitVec.x-camTarget.x)*factor;
+          camTarget.z+=(hitVec.z-camTarget.z)*factor;
+        }
+      }
+      updateCameraPos();renderNow();
+    };
     dom.addEventListener('touchstart',e=>{
       if(e.touches.length===2){
         if(gridHelper)gridHelper.visible=false;
@@ -1839,7 +1880,7 @@
     dom.addEventListener('touchmove',e=>{
       if(e.touches.length===2&&pinchDist>0){
         const nd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-        camRadius=Math.max(9,Math.min(46,camRadius-(nd-pinchDist)*0.045));pinchDist=nd;updateCameraPos();renderNow();
+        camRadius=Math.max(3.5,Math.min(54,camRadius-(nd-pinchDist)*0.05));pinchDist=nd;updateCameraPos();renderNow();
       }
     },{passive:true});
   }
@@ -1921,8 +1962,11 @@
       </div>
     </div>`;
 
+    const bOrb=document.getElementById('a3-ct-orbit'),bPan=document.getElementById('a3-ct-pan');
+    if(bOrb){bOrb.style.background=camTool==='orbit'?'#0ea5e9':'rgba(255,255,255,.92)';bOrb.style.color=camTool==='orbit'?'#fff':'#0f172a';}
+    if(bPan){bPan.style.background=camTool==='pan'?'#f59e0b':'rgba(255,255,255,.92)';bPan.style.color=camTool==='pan'?'#fff':'#0f172a';}
     const hintEl=document.getElementById('a3-hint');
-    if(hintEl)hintEl.textContent=showAllFloors?'🏢 4 Kat Kesit: Parmağınla 360° çevir!':'✋ Eşyayı sürükle = Simetrik Taşı • Boş alana sürükle = 360° Kamera';
+    if(hintEl)hintEl.textContent=showAllFloors?'🏢 4 Kat Kesit: Her yerden tutup 360° çevir!':(camTool==='orbit'?'🎥 360° Kamera Açık: Her yerden tutup evi döndür (Çıkmak için 🎥 bas)':(camTool==='pan'?'✋ Kaydır Açık: Sahneyi istediğin köşeye kaydır (Çıkmak için ✋ bas)':'✋ Çift tıkla = Oraya Yaklaş • Sağ tık = Kaydır • 🎥 = Serbest 360°'));
 
     const selSlot=document.getElementById('a3-sel-holder');
     if(selSlot){
@@ -2079,10 +2123,12 @@
           <div class="a3-stage-wrap">
             <div id="a3-vp" class="a3-viewport">
               <div class="a3-cam-ov">
+                <button id="a3-ct-orbit" type="button" class="a3-cam-btn" title="360° Kamera Modu (Eşyalara takılmadan her yerden çevir)" onclick="ARCH4.setCamTool('orbit')">🎥</button>
+                <button id="a3-ct-pan" type="button" class="a3-cam-btn" title="Kaydır Modu (İstediğin oda/bahçe köşesine kaydır)" onclick="ARCH4.setCamTool('pan')">✋</button>
                 <button type="button" class="a3-cam-btn" title="Yakınlaş" onclick="ARCH4.zoom(-3.5)">+</button>
                 <button type="button" class="a3-cam-btn" title="Uzaklaş" onclick="ARCH4.zoom(3.5)">−</button>
-                <button type="button" class="a3-cam-btn" title="Kamerayı 90° Döndür" onclick="ARCH4.orbitStep()">↻</button>
-                <button type="button" class="a3-cam-btn" title="Kamerayı Sıfırla" onclick="ARCH4.resetCam()">🎯</button>
+                <button type="button" class="a3-cam-btn" title="90° Döndür (Arka/Yan Cephe)" onclick="ARCH4.orbitStep()">↻</button>
+                <button type="button" class="a3-cam-btn" title="Seçiliye / Merkeze Odakla" onclick="ARCH4.resetCam()">🎯</button>
               </div>
               <div id="a3-hint" class="a3-hint-pill">⏳ 3D Ev Yükleniyor...</div>
             </div>
@@ -2145,9 +2191,16 @@
     cat:function(c){cat=c;refreshUIOnly();},
     goalTab:function(t){goalTab=t;refreshUIOnly();},
     time:function(m){timeMode=m;applyLighting3D();rebuild3DScene();refreshUIOnly();},
-    zoom:function(d){camRadius=Math.max(9,Math.min(46,camRadius+d));updateCameraPos();renderNow();},
+    setCamTool:function(t){camTool=(camTool===t?'edit':t);praise(camTool==='orbit'?'🎥 360° Kamera Modu: Eşyalara takılmadan her yerden çevir!':(camTool==='pan'?'✋ Kaydır Modu: İstediğin odaya veya bahçeye kaydır!':'✨ Eşya Yerleştirme Modu'));refreshUIOnly();},
+    zoom:function(d){camRadius=Math.max(3.5,Math.min(54,camRadius+d));updateCameraPos();renderNow();},
     orbitStep:function(){camTheta+=Math.PI/2;updateCameraPos();renderNow();},
-    resetCam:function(){camTheta=0.66;camPhi=0.92;camRadius=showAllFloors?34:26;updateCameraPos();renderNow();},
+    resetCam:function(){
+      if(selectedUid&&!showAllFloors){
+        const m=meshByUid.get(selectedUid);
+        if(m){camTarget.x=m.position.x;camTarget.z=m.position.z;camRadius=10;updateCameraPos();renderNow();praise('🎯 Seçili eşyaya odaklandı!');return;}
+      }
+      camTarget={x:0,y:showAllFloors?4.4:1.0,z:1.2};camTheta=0.66;camPhi=0.92;camRadius=showAllFloors?34:26;camTool='edit';updateCameraPos();renderNow();refreshUIOnly();
+    },
     wallCol:function(c){if(!P)return;pushUndo();getFD().wallCol=c;save();rebuild3DScene();refreshUIOnly();},
     floorTex:function(t){if(!P)return;pushUndo();getFD().floorTex=t;save();rebuild3DScene();refreshUIOnly();},
     selectUid:function(uid){selectedUid=uid;if(showAllFloors){showAllFloors=false;rebuild3DScene();}else updateSelectionRing();refreshUIOnly();},
