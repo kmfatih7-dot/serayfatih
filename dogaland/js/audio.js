@@ -168,7 +168,12 @@ window.DOGALAND_AUDIO = (() => {
 
   function scheduleMusic() {
     if (!musicEnabled || muted || !ctx) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     if (ctx.state === 'suspended') return;
+    // Prevent ear-splitting note burst after mobile/desktop background tab sleep
+    if (nextStepTime < ctx.currentTime - 0.45) {
+      nextStepTime = ctx.currentTime + 0.06;
+    }
     while (nextStepTime < ctx.currentTime + 0.35) {
       const [mel, chord] = MELODY[stepIndex % MELODY.length];
       if (mel) playMusicBell(ctx, mel, nextStepTime);
@@ -219,13 +224,29 @@ window.DOGALAND_AUDIO = (() => {
     return musicEnabled && !muted;
   }
 
-  // Unlock & gently start holiday music on first user gesture
+  // Mobile iOS/Android & Desktop resilient gesture unlock (stays armed until AudioContext is running)
   function unlockOnGesture() {
+    const c = ensureCtx(true);
     if (musicEnabled && !muted) startMusicIfEnabled();
+    if (c && c.state === 'running') {
+      ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach((ev) =>
+        window.removeEventListener(ev, unlockOnGesture)
+      );
+    }
   }
   if (typeof window !== 'undefined') {
-    window.addEventListener('pointerdown', unlockOnGesture, { once: true, passive: true });
-    window.addEventListener('keydown', unlockOnGesture, { once: true, passive: true });
+    ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach((ev) =>
+      window.addEventListener(ev, unlockOnGesture, { passive: true })
+    );
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.visibilityState === 'visible') {
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (musicRunning) nextStepTime = ctx.currentTime + 0.08;
+      }
+    });
   }
 
   function tone(freq, dur, type = 'sine', gainVal = 0.08, delay = 0) {

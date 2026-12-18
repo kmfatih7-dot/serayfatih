@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DOGALAND — Fatih &amp; Doğa Co-Op Bistro, Kafe &amp; Gece Barı</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,7 +20,7 @@
           <span class="ny-text">🎄 ✨ Happy New Year Seray ✨ ❄️</span>
           <button id="btn-lobby-music" class="btn btn-xs ny-music-btn" title="Yılbaşı Müziğini Aç / Durdur">🎵 Müzik: Açık</button>
         </div>
-        <div class="lobby-pill">✨ FATİH &amp; DOĞA CO-OP BİSTRO, KAFE &amp; GECE BARI • v3.3</div>
+        <div class="lobby-pill">✨ FATİH &amp; DOĞA CO-OP BİSTRO, KAFE &amp; GECE BARI • v3.6</div>
         <h1 class="lobby-title">DOGALAND</h1>
         <p class="lobby-sub">Mahalle kahvaltıcısından taş fırınlı bistroya, gece 03:00'e kadar açık neon kokteyl barlı zincir imparatorluğuna — Fatih &amp; Doğa birlikte işletiyor.</p>
       </div>
@@ -130,6 +130,7 @@
         <span class="ny-hud-pill" title="Happy New Year Seray">❄️ Happy New Year Seray ✨</span>
         <button id="btn-music-toggle" class="btn btn-sm ny-music-btn" title="Yılbaşı Müziğini Aç / Durdur">🎵</button>
         <button id="btn-sound-toggle" class="btn btn-sm btn-icon" title="Efekt Sesi">🔊</button>
+        <button id="btn-drawer-toggle" class="btn btn-sm btn-icon mobile-only" title="Kasa &amp; Ekip Paneli">📊</button>
         <button id="btn-save-menu" class="btn btn-sm btn-icon" title="Ayarlar &amp; Kayıt">⚙️</button>
       </div>
     </header>
@@ -166,6 +167,7 @@
             <button id="btn-consume-hand" class="btn btn-xs btn-consume hidden" title="Elindekini Ye veya İç (F)">🍽️ Ye (F)</button>
             <button id="btn-trash-hand" class="btn btn-xs btn-danger-ghost hidden" title="Çöpe At">🗑️</button>
           </div>
+          <button id="btn-mobile-interact" class="btn btn-sm btn-primary mobile-only hidden">👆 Etkileşim</button>
           <div id="interaction-prompt" class="prompt-pill">
             WASD ile yürü • İstasyon, Bar Dolabı, Kasa veya Müşteriye <b>tıkla</b> ya da <b>E / Space</b> bas
           </div>
@@ -180,7 +182,8 @@
       </section>
 
       <!-- SAĞ PANEL -->
-      <aside class="right-drawer">
+      <aside class="right-drawer" id="right-drawer">
+        <div class="drawer-mobile-header mobile-only"><strong>📊 Kasa &amp; Ekip</strong><button id="btn-close-drawer" class="btn btn-xs btn-ghost">✕</button></div>
         <div class="drawer-section">
           <h4>👥 Ekip &amp; Sinerji</h4>
           <div id="team-status" class="team-list"></div>

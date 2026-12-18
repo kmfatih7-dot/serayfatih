@@ -15,6 +15,7 @@ window.DOGALAND_RENDERER = (() => {
   let scale = 1;
   let particles = [];
   let floats = [];
+  let tapRipples = [];
   const snowFlakes = Array.from({ length: 34 }, () => ({
     x: Math.random() * 1140,
     y: Math.random() * 680,
@@ -65,10 +66,11 @@ window.DOGALAND_RENDERER = (() => {
   function resize() {
     if (!canvas) return;
     const wrap = canvas.parentElement;
-    const maxW = Math.max(400, wrap.clientWidth - 24);
-    const maxH = Math.max(300, wrap.clientHeight - 76);
+    const isMob = window.innerWidth <= 900;
+    const maxW = Math.max(240, wrap.clientWidth - (isMob ? 8 : 24));
+    const maxH = Math.max(170, wrap.clientHeight - (isMob ? 56 : 76));
     scale = Math.min(maxW / WORLD_W, maxH / WORLD_H, 1.15);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMob ? 1.5 : 2);
     canvas.style.width = Math.round(WORLD_W * scale) + 'px';
     canvas.style.height = Math.round(WORLD_H * scale) + 'px';
     canvas.width = Math.round(WORLD_W * scale * dpr);
@@ -82,6 +84,11 @@ window.DOGALAND_RENDERER = (() => {
       x: ((clientX - rect.left) / rect.width) * WORLD_W,
       y: ((clientY - rect.top) / rect.height) * WORLD_H,
     };
+  }
+
+  function spawnTapRipple(x, y) {
+    tapRipples.push({ x, y, life: 0.48, maxLife: 0.48 });
+    if (tapRipples.length > 6) tapRipples.shift();
   }
 
   function spawnFloat(x, y, text, color = '#4ade80') {
@@ -309,16 +316,38 @@ window.DOGALAND_RENDERER = (() => {
     // 1. Static cached architecture
     ctx.drawImage(bgCanvas, 0, 0, WORLD_W, WORLD_H);
 
-    // Animated Neon Bar sign (Tier 3+)
+    // Animated Neon Bar sign (Tier 3+) — lightweight glow on mobile for locked 60fps
     if (state.venueTier >= 3) {
       const isLate = state.clockMinutes >= 22 * 60;
+      const neonTxt = isLate ? '🌙 DOGALAND NIGHT BAR • OPEN LATE' : '★ DOGALAND COCKTAIL BAR ★';
       ctx.save();
       ctx.font = '800 12.5px "Plus Jakarta Sans", sans-serif';
-      ctx.fillStyle = isLate ? '#67e8f9' : '#f9a8d4';
-      ctx.shadowColor = isLate ? '#06b6d4' : '#ec4899';
-      ctx.shadowBlur = 14 + Math.sin(timeSec * 5) * 4;
       ctx.textAlign = 'center';
-      ctx.fillText(isLate ? '🌙 DOGALAND NIGHT BAR • OPEN LATE' : '★ DOGALAND COCKTAIL BAR ★', 876, 20);
+      if (window.innerWidth <= 900) {
+        ctx.fillStyle = isLate ? 'rgba(6, 182, 212, 0.35)' : 'rgba(236, 72, 153, 0.35)';
+        ctx.fillText(neonTxt, 876, 21);
+      } else {
+        ctx.shadowColor = isLate ? '#06b6d4' : '#ec4899';
+        ctx.shadowBlur = 14 + Math.sin(timeSec * 5) * 4;
+      }
+      ctx.fillStyle = isLate ? '#67e8f9' : '#f9a8d4';
+      ctx.fillText(neonTxt, 876, 20);
+      ctx.restore();
+    }
+
+    // 1b. Tap-to-walk floor ripples
+    for (let i = tapRipples.length - 1; i >= 0; i--) {
+      const rp = tapRipples[i];
+      rp.life -= dt;
+      if (rp.life <= 0) { tapRipples.splice(i, 1); continue; }
+      const p = 1 - rp.life / rp.maxLife;
+      ctx.save();
+      ctx.globalAlpha = (1 - p) * 0.72;
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, 7 + p * 22, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1015,7 +1044,7 @@ window.DOGALAND_RENDERER = (() => {
   }
 
   return {
-    WORLD_W, WORLD_H, init, resize, clientToWorld, render, spawnFloat, spawnEmote,
+    WORLD_W, WORLD_H, init, resize, clientToWorld, render, spawnFloat, spawnEmote, spawnTapRipple,
     getFps: () => currentFps,
   };
 })();

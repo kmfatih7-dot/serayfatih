@@ -123,10 +123,13 @@
     gameScreen.classList.remove('hidden');
     RENDERER.init(canvas);
     window.addEventListener('resize', RENDERER.resize);
+    window.visualViewport?.addEventListener('resize', RENDERER.resize);
+    window.addEventListener('orientationchange', () => setTimeout(RENDERER.resize, 220));
 
     ENGINE.init(role, {
       onToast: showToast,
       onDayEnd: openDaySummary,
+      onDayStarted: () => document.getElementById('day-summary-modal')?.classList.add('hidden'),
       onHudRefresh: refreshHUD,
       onStateSynced: handleLiveModalRefresh,
       onMusicSynced: () => syncMusicButtons(),
@@ -149,37 +152,70 @@
     if (!document.getElementById('workbench-modal').classList.contains('hidden')) WB.refreshIfOpen(ENGINE);
   }
 
-  // ================= CANVAS CLICK HIT-TESTING =================
+  // ================= CANVAS CLICK & MOBILE TAP-TO-WALK =================
+  let lastPointerType = '';
+
+  function isTouchInteraction() {
+    if (lastPointerType === 'touch') return true;
+    if (lastPointerType === 'mouse' || lastPointerType === 'pen') return false;
+    return window.matchMedia('(pointer: coarse)').matches;
+  }
+
+  function walkOrRun(tx, ty, fn) {
+    const me = ENGINE.getLocalPlayer();
+    // Desktop mouse ALWAYS uses v3.3 instant click; only real touch input walks first when far
+    if (!isTouchInteraction() || !me || Math.hypot(me.x - tx, me.y - ty) <= 165) {
+      ENGINE.clearWalkTarget();
+      fn();
+    } else {
+      RENDERER.spawnTapRipple(tx, ty);
+      ENGINE.setWalkTarget(tx, ty, fn, 68);
+    }
+  }
+
   function handleCanvasClick(e) {
-    const pt = RENDERER.clientToWorld(e.clientX, e.clientY);
+    const drawerEl = document.getElementById('right-drawer');
+    if (drawerEl && drawerEl.classList.contains('open')) {
+      drawerEl.classList.remove('open');
+      return;
+    }
     const state = ENGINE.getState();
+    if (state.paused || state.dayEnded) return;
+
+    const pt = RENDERER.clientToWorld(e.clientX, e.clientY);
+    const pad = isTouchInteraction() ? 14 : 0;
 
     // 1. Floor spills
     for (const sp of state.spills || []) {
-      if (Math.hypot(pt.x - sp.x, pt.y - sp.y) <= 28) {
-        ENGINE.dispatchAction({ type: 'clean_spill', spillId: sp.id });
+      if (Math.hypot(pt.x - sp.x, pt.y - sp.y) <= 28 + pad) {
+        walkOrRun(sp.x, sp.y, () => ENGINE.dispatchAction({ type: 'clean_spill', spillId: sp.id }));
         return;
       }
     }
 
     // 2. Courier pickup bay
-    if (pt.x >= 836 && pt.x <= 1004 && pt.y >= 546 && pt.y <= 604) {
-      ENGINE.dispatchAction({ type: 'deliver_courier' });
+    if (pt.x >= 836 - pad && pt.x <= 1004 + pad && pt.y >= 546 - pad && pt.y <= 604 + pad) {
+      walkOrRun(920, 560, () => ENGINE.dispatchAction({ type: 'deliver_courier' }));
       return;
     }
 
     // 3. Customers
     for (const c of state.customers) {
-      if (Math.hypot(pt.x - c.x, pt.y - (c.y - 10)) <= 28) {
-        if (c.state === 'in_queue') { ENGINE.dispatchAction({ type: 'seat_customer', customerId: c.id }); return; }
-        else if (c.tableId) { ENGINE.dispatchAction({ type: 'interact_table', tableId: c.tableId }); return; }
+      if (Math.hypot(pt.x - c.x, pt.y - (c.y - 10)) <= 28 + pad) {
+        if (c.state === 'in_queue') {
+          walkOrRun(c.x, c.y, () => ENGINE.dispatchAction({ type: 'seat_customer', customerId: c.id }));
+          return;
+        } else if (c.tableId) {
+          walkOrRun(c.x, c.y, () => ENGINE.dispatchAction({ type: 'interact_table', tableId: c.tableId }));
+          return;
+        }
       }
     }
 
     // 4. Stations
     for (const st of DATA.STATIONS) {
-      if (pt.x >= st.x && pt.x <= st.x + st.w && pt.y >= st.y && pt.y <= st.y + st.h) {
-        openStation(st);
+      if (pt.x >= st.x - pad * 0.5 && pt.x <= st.x + st.w + pad * 0.5 && pt.y >= st.y - pad * 0.5 && pt.y <= st.y + st.h + pad * 0.5) {
+        walkOrRun(st.x + st.w / 2, Math.max(112, st.y + st.h + 10), () => openStation(st));
         return;
       }
     }
@@ -188,15 +224,19 @@
     for (const l of DATA.TABLE_LAYOUT) {
       if (state.venueTier < l.minTier) continue;
       if (l.isBarSeat) {
-        if (Math.hypot(pt.x - (l.x + 28), pt.y - (l.y + 26)) <= 28) {
-          ENGINE.dispatchAction({ type: 'interact_table', tableId: l.id });
+        if (Math.hypot(pt.x - (l.x + 28), pt.y - (l.y + 26)) <= 28 + pad) {
+          walkOrRun(l.x + 28, l.y + 26, () => ENGINE.dispatchAction({ type: 'interact_table', tableId: l.id }));
           return;
         }
-      } else if (pt.x >= l.x - 16 && pt.x <= l.x + 120 && pt.y >= l.y - 10 && pt.y <= l.y + 84) {
-        ENGINE.dispatchAction({ type: 'interact_table', tableId: l.id });
+      } else if (pt.x >= l.x - 16 - pad * 0.5 && pt.x <= l.x + 120 + pad * 0.5 && pt.y >= l.y - 10 - pad * 0.5 && pt.y <= l.y + 84 + pad * 0.5) {
+        walkOrRun(l.x + 52, l.y + 38, () => ENGINE.dispatchAction({ type: 'interact_table', tableId: l.id }));
         return;
       }
     }
+
+    // 6. Empty floor tap/click -> smoothly walk there!
+    RENDERER.spawnTapRipple(pt.x, pt.y);
+    ENGINE.setWalkTarget(pt.x, pt.y, null, 12);
   }
 
   function openStation(st) {
@@ -262,7 +302,7 @@
     const pingEl = document.getElementById('hud-ping');
     if (NET.getMode() === 'solo') { netL.textContent = 'Tek Kişi'; pingEl.textContent = ''; }
     else if (NET.isConnected()) { netL.textContent = 'Fatih + Doğa ❤️'; pingEl.textContent = NET.getPing() ? `${NET.getPing()}ms` : 'P2P'; }
-    else { netL.textContent = `Oda: ${NET.getRoomCode()}`; pingEl.textContent = 'Bekliyor'; }
+    else { netL.textContent = `Oda: ${NET.getRoomCode()}`; pingEl.textContent = NET.getMode() === 'guest' ? 'Bağlanıyor...' : 'Bekliyor'; }
 
     const onCnt = state.onlineOrders.filter((o) => o.status !== 'delivered').length;
     const ob = document.getElementById('online-badge');
@@ -317,6 +357,16 @@
     if (promptHtml !== lastPromptHtml) {
       lastPromptHtml = promptHtml;
       document.getElementById('interaction-prompt').innerHTML = promptHtml;
+    }
+    const mobAct = document.getElementById('btn-mobile-interact');
+    if (mobAct) {
+      if (nearest) {
+        const lbl = nearest.kind === 'spill' ? '🧹 Paspas' : nearest.kind === 'station' ? `👆 ${nearest.data.name.split(' ')[0]}` : `👆 Masa ${nearest.data.id}`;
+        mobAct.textContent = lbl;
+        mobAct.classList.remove('hidden');
+      } else {
+        mobAct.classList.add('hidden');
+      }
     }
 
     renderTicketRail(state);
@@ -645,6 +695,7 @@
   function bindGameEvents() {
     if (bound) return;
     bound = true;
+    canvas.addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType || ''; });
     canvas.addEventListener('click', handleCanvasClick);
     document.getElementById('btn-toggle-open').addEventListener('click', () => ENGINE.dispatchAction({ type: 'toggle_open' }));
     const pauseBtn = document.getElementById('btn-pause-toggle');
@@ -655,6 +706,20 @@
     document.getElementById('btn-shop').addEventListener('click', openShop);
     document.getElementById('btn-online-tablet').addEventListener('click', openOnlineTablet);
     document.getElementById('btn-save-menu').addEventListener('click', openSettings);
+    const drawerBtn = document.getElementById('btn-drawer-toggle');
+    const drawerEl = document.getElementById('right-drawer');
+    const closeDrawerBtn = document.getElementById('btn-close-drawer');
+    if (drawerBtn && drawerEl) drawerBtn.addEventListener('click', () => drawerEl.classList.toggle('open'));
+    if (closeDrawerBtn && drawerEl) closeDrawerBtn.addEventListener('click', () => drawerEl.classList.remove('open'));
+    const mobActBtn = document.getElementById('btn-mobile-interact');
+    if (mobActBtn) mobActBtn.addEventListener('click', () => {
+      const near = ENGINE.getNearestTarget();
+      if (!near) return;
+      ENGINE.clearWalkTarget();
+      if (near.kind === 'spill') ENGINE.dispatchAction({ type: 'clean_spill', spillId: near.data.id });
+      else if (near.kind === 'station') openStation(near.data);
+      else ENGINE.dispatchAction({ type: 'interact_table', tableId: near.data.id });
+    });
     document.getElementById('btn-sound-toggle').addEventListener('click', (e) => {
       e.target.textContent = AUDIO.toggleMute() ? '🔇' : '🔊';
       syncMusicButtons();
@@ -683,6 +748,7 @@
       if (gameScreen.classList.contains('hidden') || e.target.tagName === 'INPUT') return;
       if (e.code === 'Escape') {
         WB.close();
+        document.getElementById('right-drawer')?.classList.remove('open');
         ['recipe-modal', 'shop-modal', 'online-modal', 'settings-modal'].forEach((id) => document.getElementById(id).classList.add('hidden'));
         return;
       }
@@ -702,6 +768,7 @@
         const near = ENGINE.getNearestTarget();
         if (near) {
           e.preventDefault();
+          ENGINE.clearWalkTarget();
           if (near.kind === 'spill') ENGINE.dispatchAction({ type: 'clean_spill', spillId: near.data.id });
           else if (near.kind === 'station') openStation(near.data);
           else ENGINE.dispatchAction({ type: 'interact_table', tableId: near.data.id });

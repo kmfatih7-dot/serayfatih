@@ -23,6 +23,10 @@ window.DOGALAND_NET = (() => {
   let connectTimeout = null;
   let lastPosSig = '';
   let lastPosSentAt = 0;
+  let lastRecvAt = 0;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  let manualCleanup = false;
 
   let callbacks = {
     onConnected: null,
@@ -50,7 +54,7 @@ window.DOGALAND_NET = (() => {
     const params = new URLSearchParams(window.location.search);
     const opts = {
       debug: 0,
-      config: { iceServers: ICE_SERVERS },
+      config: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 },
     };
     const customHost = params.get('peerHost');
     if (customHost) {
@@ -80,6 +84,7 @@ window.DOGALAND_NET = (() => {
 
   function hostGame(onReady, retryCount = 0) {
     cleanup();
+    manualCleanup = false;
     mode = 'host';
     roomCode = generateRoomCode();
     if (typeof Peer === 'undefined') {
@@ -91,9 +96,13 @@ window.DOGALAND_NET = (() => {
       onReady?.(roomCode);
     });
     peer.on('connection', (incoming) => {
-      if (conn && conn.open) {
-        incoming.close();
-        return;
+      // In a 2-player room, if Guest reconnects (e.g. mobile wake-up), replace any stale channel cleanly
+      if (conn && conn !== incoming) {
+        const old = conn;
+        conn = null;
+        connected = false;
+        stopPingLoop();
+        try { old.close(); } catch {}
       }
       conn = incoming;
       setupConnection(conn);
@@ -114,6 +123,7 @@ window.DOGALAND_NET = (() => {
 
   function joinGame(codeInput) {
     cleanup();
+    manualCleanup = false;
     mode = 'guest';
     roomCode = parseRoomCode(codeInput);
     if (!roomCode) {
@@ -151,24 +161,67 @@ window.DOGALAND_NET = (() => {
     });
   }
 
+  function clearReconnectTimer() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
+  function scheduleGuestReconnect() {
+    if (manualCleanup || mode !== 'guest' || !roomCode || connected) return;
+    if (reconnectAttempts >= 5) return;
+    clearReconnectTimer();
+    reconnectAttempts++;
+    const delay = Math.min(4500, 1500 + reconnectAttempts * 600);
+    reconnectTimer = setTimeout(() => {
+      if (manualCleanup || connected || mode !== 'guest' || !roomCode) return;
+      try {
+        if (peer && !peer.destroyed) {
+          if (peer.disconnected) peer.reconnect();
+          if (conn) { try { conn.close(); } catch {} conn = null; }
+          conn = peer.connect(PREFIX + roomCode.toLowerCase(), { reliable: true, serialization: 'json' });
+          setupConnection(conn);
+        } else {
+          joinGame(roomCode);
+        }
+      } catch {}
+    }, delay);
+  }
+
   function setupConnection(c) {
     c.on('open', () => {
+      if (c !== conn) return;
       clearConnectTimeout();
+      clearReconnectTimer();
+      reconnectAttempts = 0;
       connected = true;
+      lastRecvAt = performance.now();
       lastPosSig = '';
       stopPingLoop();
       // Immediate first ping so HUD shows ms right away
       sendRaw({ t: 'ping', ts: performance.now() });
       pingInterval = setInterval(() => {
-        if (connected && conn && conn.open) {
-          sendRaw({ t: 'ping', ts: performance.now() });
+        if (!connected || !conn || !conn.open) return;
+        // Zombie channel guard (critical when mobile switches apps or 4G/WiFi)
+        if (lastRecvAt && performance.now() - lastRecvAt > 9500) {
+          const dead = conn;
+          connected = false;
+          conn = null;
+          stopPingLoop();
+          try { dead.close(); } catch {}
+          callbacks.onDisconnected?.();
+          if (mode === 'guest') scheduleGuestReconnect();
+          return;
         }
+        sendRaw({ t: 'ping', ts: performance.now() });
       }, 2500);
       callbacks.onConnected?.(mode);
     });
 
     c.on('data', (msg) => {
-      if (!msg || typeof msg !== 'object') return;
+      if (c !== conn || !msg || typeof msg !== 'object') return;
+      lastRecvAt = performance.now();
       switch (msg.t) {
         case 'ping':
           sendRaw({ t: 'pong', ts: msg.ts });
@@ -204,20 +257,28 @@ window.DOGALAND_NET = (() => {
     });
 
     c.on('close', () => {
+      if (c !== conn) return;
       clearConnectTimeout();
       const wasConnected = connected;
       connected = false;
       stopPingLoop();
       conn = null;
-      if (wasConnected) callbacks.onDisconnected?.();
+      if (wasConnected) {
+        callbacks.onDisconnected?.();
+        if (mode === 'guest') scheduleGuestReconnect();
+      }
     });
 
     c.on('error', () => {
+      if (c !== conn) return;
       clearConnectTimeout();
       const wasConnected = connected;
       connected = false;
       stopPingLoop();
-      if (wasConnected) callbacks.onDisconnected?.();
+      if (wasConnected) {
+        callbacks.onDisconnected?.();
+        if (mode === 'guest') scheduleGuestReconnect();
+      }
     });
   }
 
@@ -252,7 +313,7 @@ window.DOGALAND_NET = (() => {
     const sig = `${rx},${ry},${dir},${rw},${hand || ''},${activity || ''}`;
     const now = performance.now();
     const dc = conn && (conn.dataChannel || conn._dc);
-    if (!force && dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 32768) return;
+    if (!force && dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 24576) return;
     if (!force && sig === lastPosSig && now - lastPosSentAt < 1000) return;
     lastPosSig = sig;
     lastPosSentAt = now;
@@ -288,8 +349,11 @@ window.DOGALAND_NET = (() => {
   }
 
   function cleanup() {
+    manualCleanup = true;
     clearConnectTimeout();
+    clearReconnectTimer();
     stopPingLoop();
+    reconnectAttempts = 0;
     if (conn) {
       try { conn.close(); } catch {}
       conn = null;
@@ -301,6 +365,32 @@ window.DOGALAND_NET = (() => {
     connected = false;
     pingMs = 0;
     lastPosSig = '';
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (peer && !peer.destroyed && peer.disconnected) {
+        try { peer.reconnect(); } catch {}
+      }
+      if (connected && conn && conn.open) {
+        sendRaw({ t: 'ping', ts: performance.now() });
+      } else if (mode === 'guest' && roomCode && !manualCleanup) {
+        reconnectAttempts = 0;
+        scheduleGuestReconnect();
+      }
+    });
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      if (peer && !peer.destroyed && peer.disconnected) {
+        try { peer.reconnect(); } catch {}
+      }
+      if (mode === 'guest' && roomCode && !connected && !manualCleanup) {
+        reconnectAttempts = 0;
+        scheduleGuestReconnect();
+      }
+    });
   }
 
   return {

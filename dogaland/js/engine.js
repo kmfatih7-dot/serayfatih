@@ -42,10 +42,12 @@ window.DOGALAND_ENGINE = (() => {
   let lastGuestAckSeq = 0;
   let lastStateHash = '';
   let lastForceSyncAt = 0;
+  let walkTarget = null;
 
   let uiCbs = {
     onToast: null,
     onDayEnd: null,
+    onDayStarted: null,
     onHudRefresh: null,
     onStateSynced: null,
   };
@@ -84,7 +86,7 @@ window.DOGALAND_ENGINE = (() => {
         host: { name: 'Fatih', role: 'host', x: 340, y: 132, dir: 0, walking: false, hand: null, handQuality: 90, handFrom: null, energy: 100, activity: null },
         guest: { name: 'Doğa', role: 'guest', x: 490, y: 132, dir: 0, walking: false, hand: null, handQuality: 90, handFrom: null, energy: 100, activity: null, active: false },
       },
-      logs: ['✨ Dogaland v3.3 hazır! Dükkanı açıp kapıdaki ilk misafirleri karşılayın.'],
+      logs: ['✨ Dogaland v3.6 hazır! Dükkanı açıp kapıdaki ilk misafirleri karşılayın.'],
     };
   }
 
@@ -116,9 +118,11 @@ window.DOGALAND_ENGINE = (() => {
   function notify(m, t = 'info') { uiCbs.onToast?.(m, t); }
 
   // ================= FX RELAY (HOST -> GUEST FEEDBACK) =================
-  function emitFloat(x, y, text, color = '#4ade80') {
-    RENDERER.spawnFloat(x, y, text, color);
-    if (localRole === 'host' && NET.isConnected()) {
+  function emitFloat(x, y, text, color = '#4ade80', targetRole = 'all') {
+    if (targetRole === 'all' || targetRole === localRole) {
+      RENDERER.spawnFloat(x, y, text, color);
+    }
+    if (localRole === 'host' && NET.isConnected() && (targetRole === 'all' || targetRole === 'guest')) {
       NET.sendFx({ kind: 'float', x: Math.round(x), y: Math.round(y), text, color });
     }
   }
@@ -207,7 +211,13 @@ window.DOGALAND_ENGINE = (() => {
       listenersBound = true;
       window.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') keys[e.code] = true; });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-      window.addEventListener('blur', () => { keys = {}; });
+      window.addEventListener('blur', () => { keys = {}; walkTarget = null; });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          lastFrame = performance.now();
+          if (localRole === 'host' && NET.isConnected()) broadcastStateNow(false, true);
+        }
+      });
     }
 
     NET.setCallbacks({
@@ -350,6 +360,7 @@ window.DOGALAND_ENGINE = (() => {
     state.players.guest.walking = gw; state.players.guest.dir = gd;
 
     if (s.dayEnded && !wasDayEnded) uiCbs.onDayEnd?.(state);
+    if (!s.dayEnded && wasDayEnded) uiCbs.onDayStarted?.(state);
     hudDirty = true;
     uiCbs.onStateSynced?.(state);
   }
@@ -422,7 +433,8 @@ window.DOGALAND_ENGINE = (() => {
     }
 
     posSyncAccum += dt;
-    if (posSyncAccum >= 0.05) {
+    const posInterval = NET.getPing() > 120 ? 0.075 : 0.05;
+    if (posSyncAccum >= posInterval) {
       posSyncAccum = 0;
       const me = getLocalPlayer();
       NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, false, me.activity);
@@ -443,7 +455,7 @@ window.DOGALAND_ENGINE = (() => {
   function updateLocalMovement(dt) {
     const anyModal = Array.from(document.querySelectorAll('.modal-overlay')).some((m) => !m.classList.contains('hidden'));
     const me = getLocalPlayer();
-    if (anyModal) { me.walking = false; return; }
+    if (anyModal || state.paused || state.dayEnded) { walkTarget = null; me.walking = false; return; }
 
     let dx = 0, dy = 0;
     if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
@@ -451,17 +463,37 @@ window.DOGALAND_ENGINE = (() => {
     if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
 
+    const baseSpd = state.upgrades.includes('speed_shoes') ? 285 : 235;
+    const en = me.energy ?? 100;
+    const enMult = en < 10 ? 0.64 : en < 30 ? 0.76 : en >= 80 ? 1.07 : 1.0;
+    const spd = baseSpd * enMult;
+
     if (dx || dy) {
+      walkTarget = null; // Keyboard immediately takes over
       const len = Math.hypot(dx, dy);
       dx /= len; dy /= len;
-      const baseSpd = state.upgrades.includes('speed_shoes') ? 285 : 235;
-      const en = me.energy ?? 100;
-      const enMult = en < 10 ? 0.64 : en < 30 ? 0.76 : en >= 80 ? 1.07 : 1.0;
-      const spd = baseSpd * enMult;
       me.x = Math.max(28, Math.min(WORLD_W - 28, me.x + dx * spd * dt));
       me.y = Math.max(104, Math.min(WORLD_H - 26, me.y + dy * spd * dt));
       if (dx !== 0) me.dir = dx > 0 ? 1 : -1;
       me.walking = true;
+    } else if (walkTarget) {
+      const tx = Math.max(28, Math.min(WORLD_W - 28, walkTarget.x));
+      const ty = Math.max(104, Math.min(WORLD_H - 26, walkTarget.y));
+      const wdx = tx - me.x, wdy = ty - me.y;
+      const dist = Math.hypot(wdx, wdy);
+      const stopR = walkTarget.stopDist || 12;
+      if (dist <= stopR) {
+        const cb = walkTarget.onArrive;
+        walkTarget = null;
+        me.walking = false;
+        if (cb) cb();
+      } else {
+        const step = Math.min(dist, spd * dt);
+        me.x += (wdx / dist) * step;
+        me.y += (wdy / dist) * step;
+        if (Math.abs(wdx) > 2) me.dir = wdx > 0 ? 1 : -1;
+        me.walking = true;
+      }
     } else {
       me.walking = false;
     }
@@ -806,7 +838,6 @@ window.DOGALAND_ENGINE = (() => {
         const r = DATA.getRecipe(action.recipeId);
         if (r && state.money >= (action.cost || 0)) {
           p.hand = r.id; p.handQuality = action.quality || 90; p.handFrom = 'guest';
-          p.energy = Math.max(0, (p.energy ?? 100) - 2.5);
           AUDIO.playDing();
           hudDirty = true;
         }
@@ -847,7 +878,6 @@ window.DOGALAND_ENGINE = (() => {
         const idx = state.spills.findIndex((sp) => sp.id === action.spillId);
         if (idx !== -1) {
           state.spills.splice(idx, 1);
-          p.energy = Math.max(0, (p.energy ?? 100) - 2);
           AUDIO.playMop();
           hudDirty = true;
         }
@@ -925,7 +955,11 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function dispatchAction(action) {
-    if (localRole === 'guest' && NET.isConnected()) {
+    if (localRole === 'guest') {
+      if (!NET.isConnected()) {
+        notify('Bağlantı yeniden kuruluyor, lütfen bekle...', 'info');
+        return;
+      }
       const seq = ++guestActionSeq;
       guestLastActionAt = performance.now();
       predictGuestAction(action);
@@ -963,7 +997,7 @@ window.DOGALAND_ENGINE = (() => {
         state.paused = !state.paused;
         state.pausedBy = state.paused ? actorRole : null;
         const whoName = actorRole === 'host' ? 'Fatih' : 'Doğa';
-        emitSfx('playChop');
+        emitSfx('playChop', actorRole === 'guest' ? 'host' : 'all');
         emitToast(state.paused ? `⏸️ ${whoName} oyunu duraklattı.` : `▶️ ${whoName} oyunu devam ettirdi.`, 'info');
         addLog(state.paused ? `⏸️ Oyun ${whoName} tarafından duraklatıldı.` : `▶️ Oyun ${whoName} tarafından devam ettirildi.`);
         break;
@@ -1018,10 +1052,11 @@ window.DOGALAND_ENGINE = (() => {
         p.hand = null;
         p.handQuality = 90;
         p.handFrom = null;
-        emitSfx(info.isDrink ? 'playPour' : 'playDing');
-        emitFloat(p.x, p.y - 46, `⚡ +${gained}% Enerji!`, '#4ade80');
+        const fxTarget = actorRole === 'guest' ? 'host' : 'all';
+        emitSfx(info.isDrink ? 'playPour' : 'playDing', fxTarget);
+        emitFloat(p.x, p.y - 46, `⚡ +${gained}% Enerji!`, '#4ade80', fxTarget);
         RENDERER.spawnEmote(actorRole, info.emote);
-        NET.sendEmote(actorRole, info.emote);
+        if (actorRole !== 'guest') NET.sendEmote(actorRole, info.emote);
         addLog(`${info.emote} ${p.name}, ${info.name} ${info.isDrink ? 'içti' : 'yedi'} (Enerji: %${Math.round(p.energy)})`);
         break;
       }
@@ -1043,7 +1078,7 @@ window.DOGALAND_ENGINE = (() => {
         if (idx === -1) return;
         const sp = state.spills.splice(idx, 1)[0];
         state.money += 45; state.totalEarned += 45; state.dailyStats.bonusIncome += 45;
-        emitSfx('playMop', actorRole);
+        emitSfx('playMop', actorRole === 'guest' ? 'host' : 'all');
         emitFloat(sp.x, sp.y - 14, '🧹 Tertemiz! +₺45', '#38bdf8');
         addLog(`🧹 ${p.name} yerdeki döküntüyü temizledi (+₺45 hijyen bonusu).`);
         break;
@@ -1077,7 +1112,7 @@ window.DOGALAND_ENGINE = (() => {
         cust.targetY = layout.isBarSeat ? layout.y + 12 : layout.y + 8;
         cust.state = 'walking_in';
         cust.patience = Math.min(cust.maxPatience, cust.patience + 25);
-        emitSfx('playDing');
+        emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
         addLog(`🪑 ${p.name}, ${cust.name}'i ${layout.isBarSeat ? `Bar Taburesi ${free.id}` : `Masa ${free.id}`}'e oturttu.`);
         break;
       }
@@ -1092,7 +1127,7 @@ window.DOGALAND_ENGINE = (() => {
           }
         });
         if (cnt > 0) {
-          emitSfx('playDing');
+          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
           addLog(`🧾 ${p.name} ${cnt} masanın siparişini mutfağa iletti!`);
         }
         break;
@@ -1147,7 +1182,7 @@ window.DOGALAND_ENGINE = (() => {
         emitFloat(c.x, c.y - 26, `+${DATA.formatTL(total)} (★%${Math.round(avgQ)})`, '#4ade80');
         if (synergyBonus > 0) emitFloat(c.x, c.y - 46, `❤️ Ekip Sinerjisi +${DATA.formatTL(synergyBonus)}`, '#f472b6');
         if (criticBonus > 0) emitToast(`🧐 Eleştirmen bayıldı! +₺600 Prestij & +0.20 Yıldız!`, 'success');
-        emitSfx('playCash');
+        emitSfx('playCash', actorRole === 'guest' ? 'host' : 'all');
         addLog(`💰 ${c.name} (★%${Math.round(avgQ)}) → ${DATA.formatTL(total)}${state.combo >= 2 ? ` 🔥x${state.combo}` : ''}`);
 
         const tbl = state.tables.find((t) => t.id === c.tableId);
@@ -1165,7 +1200,7 @@ window.DOGALAND_ENGINE = (() => {
             emitSfx('playError', actorRole);
             return;
           }
-          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = actorRole; emitSfx('playChop', actorRole);
+          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = actorRole; emitSfx('playChop', actorRole === 'guest' ? 'host' : 'all');
           addLog(`🍽️ ${p.name} Masa ${tbl.id}'i topladı.`);
           break;
         }
@@ -1174,7 +1209,7 @@ window.DOGALAND_ENGINE = (() => {
         if (cust.state === 'waiting_order') {
           cust.state = 'waiting_food';
           cust.patience = Math.min(cust.maxPatience, cust.patience + 22);
-          emitSfx('playDing');
+          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
           emitFloat(cust.x, cust.y - 26, 'Sipariş Alındı!', '#4cc9f0');
           addLog(`🧾 ${p.name}, Masa ${tbl.id} siparişini aldı!`);
         } else if (cust.state === 'waiting_bill') {
@@ -1188,7 +1223,7 @@ window.DOGALAND_ENGINE = (() => {
             const isSynergy = p.handFrom && p.handFrom !== actorRole;
             if (isSynergy) cust.synergyCount = (cust.synergyCount || 0) + 1;
             p.hand = null; p.handQuality = 90; p.handFrom = null;
-            emitSfx('playDing');
+            emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
             emitFloat(cust.x, cust.y - 24, isSynergy ? 'Afiyet olsun! ❤️' : 'Afiyet olsun! ✨', isSynergy ? '#f472b6' : '#fde68a');
             if (cust.orderItems.every((it) => it.served)) {
               cust.state = 'eating'; cust.eatTimer = 7.0;
@@ -1204,7 +1239,7 @@ window.DOGALAND_ENGINE = (() => {
       case 'wash_plate':
         if (p.hand === 'dirty_plate') {
           p.hand = null; p.handFrom = null;
-          emitSfx('playDing', actorRole);
+          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
           emitFloat(65, 148, 'Tertemiz! 🫧', '#4cc9f0');
         }
         break;
@@ -1349,11 +1384,16 @@ window.DOGALAND_ENGINE = (() => {
     return on;
   }
 
+  function setWalkTarget(x, y, onArrive = null, stopDist = 14) {
+    walkTarget = { x, y, onArrive, stopDist };
+  }
+  function clearWalkTarget() { walkTarget = null; }
+
   function getLocalPlayer() { return state.players[localRole]; }
 
   return {
     init, getState: () => state, getLocalRole: () => localRole, getLocalPlayer, getNearestTarget: () => nearestTarget,
-    getTierData, getDailyFixedCost, getBranchDailyIncome, getConsumeInfo, dispatchAction, sendEmote, setLocalActivity, toggleSyncedMusic, notify,
+    getTierData, getDailyFixedCost, getBranchDailyIncome, getConsumeInfo, dispatchAction, sendEmote, setLocalActivity, toggleSyncedMusic, setWalkTarget, clearWalkTarget, notify,
     getSaveSummary, saveGame, resetSave, exportSaveJSON, importSaveJSON,
   };
 })();

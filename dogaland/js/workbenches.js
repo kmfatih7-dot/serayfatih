@@ -350,9 +350,15 @@ window.DOGALAND_WORKBENCHES = (() => {
     });
 
     const onRelease = () => { pressing = false; pressEl.classList.remove('pressed'); };
-    holdBtn.addEventListener('pointerdown', () => { pressing = true; pressEl.classList.add('pressed'); AUDIO.playSizzle(); });
+    holdBtn.style.touchAction = 'none';
+    holdBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    holdBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pressing = true; pressEl.classList.add('pressed'); AUDIO.playSizzle(); });
     window.addEventListener('pointerup', onRelease);
-    cleanupFns.push(() => window.removeEventListener('pointerup', onRelease));
+    window.addEventListener('pointercancel', onRelease);
+    cleanupFns.push(() => {
+      window.removeEventListener('pointerup', onRelease);
+      window.removeEventListener('pointercancel', onRelease);
+    });
 
     activeInterval = setInterval(() => {
       if (step !== 3) return;
