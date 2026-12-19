@@ -233,7 +233,7 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function computeSaveSig(obj) {
-    const custSig = (obj.customers || []).map((c) => `${c.id}:${c.state}:${(c.served || []).length}:${(c.servedItems || []).length}`).join(',');
+    const custSig = (obj.customers || []).map((c) => `${c.id}:${c.state}:${(c.orderItems || []).filter((it) => it.served).length}`).join(',');
     const passSig = (obj.passItems || []).map((it) => it.item || it.id || '').join(',');
     const tblSig = (obj.tables || []).map((t) => `${t.status}:${t.customerId || ''}`).join(',');
     const handSig = `${obj.playersState?.host?.hand || ''}|${obj.playersState?.guest?.hand || ''}`;
@@ -273,9 +273,7 @@ window.DOGALAND_ENGINE = (() => {
       customers: (state.customers || []).map((c) => ({
         ...c,
         x: Math.round(c.x), y: Math.round(c.y),
-        orders: Array.isArray(c.orders) ? [...c.orders] : [],
-        served: Array.isArray(c.served) ? [...c.served] : [],
-        servedItems: Array.isArray(c.servedItems) ? c.servedItems.map((si) => ({ ...si })) : [],
+        orderItems: Array.isArray(c.orderItems) ? c.orderItems.map((it) => ({ ...it })) : [],
         companions: Array.isArray(c.companions) ? c.companions.map((cp) => ({ ...cp })) : [],
       })),
       onlineOrders: (state.onlineOrders || []).map((o) => ({ ...o, items: Array.isArray(o.items) ? [...o.items] : [] })),
@@ -308,7 +306,8 @@ window.DOGALAND_ENGINE = (() => {
       const obj = bumpVersion ? buildSaveObject(true) : preview;
       lastSavedSig = sig;
       localStorage.setItem(getRoomSaveKey(activeRoomCode), JSON.stringify(obj));
-      const canPushCloud = CLOUD?.isEnabled() && (cloudFetchDone || localDirty || immediateCloud) && (isLeader() || bumpVersion);
+      const cloudVerified = !CLOUD?.isEnabled() || cloudFetchDone || (CLOUD.wasLastFetchOk && CLOUD.wasLastFetchOk(activeRoomCode));
+      const canPushCloud = CLOUD?.isEnabled() && cloudVerified && (isLeader() || bumpVersion);
       if (canPushCloud && !isEmptyFresh) {
         CLOUD.saveRoom(activeRoomCode, obj, immediateCloud, keepalive);
       }
@@ -352,9 +351,7 @@ window.DOGALAND_ENGINE = (() => {
     // Restore live customers (normalize Firebase-stripped empty arrays!)
     state.customers = Array.isArray(s.customers) ? s.customers.map((c) => ({
       ...c,
-      orders: Array.isArray(c.orders) ? [...c.orders] : [],
-      served: Array.isArray(c.served) ? [...c.served] : [],
-      servedItems: Array.isArray(c.servedItems) ? c.servedItems.map((si) => ({ ...si })) : [],
+      orderItems: Array.isArray(c.orderItems) ? c.orderItems.map((it) => ({ ...it })) : [],
       companions: Array.isArray(c.companions) ? c.companions.map((cp) => ({ ...cp })) : [],
       _authX: c.x, _authY: c.y,
     })) : [];
@@ -429,6 +426,7 @@ window.DOGALAND_ENGINE = (() => {
     } else if (NET.isConnected()) {
       NET.sendAction({ type: 'apply_cloud_save', _actor: localRole, cloudSave });
     }
+    if (state.dayEnded) setTimeout(() => uiCbs.onDayEnd?.(state), 260);
     hudDirty = true;
     return {
       ok: true,
@@ -488,10 +486,18 @@ window.DOGALAND_ENGINE = (() => {
     ensureStaffNpcs();
     state.players.host.active = localRole === 'host' || NET.isConnected();
     state.players.guest.active = localRole === 'guest' || NET.isConnected();
-    cloudFetchDone = !CLOUD?.isEnabled();
+    cloudFetchDone = !CLOUD?.isEnabled() || (CLOUD.wasLastFetchOk && CLOUD.wasLastFetchOk(activeRoomCode));
     localDirty = false;
+    if (state.dayEnded) {
+      setTimeout(() => uiCbs.onDayEnd?.(state), 260);
+    }
     if (CLOUD?.isEnabled() && activeRoomCode) {
       CLOUD.fetchRoom(activeRoomCode).then((cloudSave) => {
+        const fetchedOk = CLOUD.wasLastFetchOk ? CLOUD.wasLastFetchOk(activeRoomCode) : true;
+        if (!fetchedOk) {
+          notify('⚠️ Buluta geçici olarak ulaşılamadı — mevcut bulut kaydın korunuyor. İnternet gelince Ayarlar → ☁️ Buluttan Yükle basabilirsin.', 'error');
+          return;
+        }
         cloudFetchDone = true;
         if (!cloudSave || !isLeader()) return;
         const curObj = buildSaveObject(false);
@@ -505,12 +511,13 @@ window.DOGALAND_ENGINE = (() => {
           writeLocalOnly(activeRoomCode, buildSaveObject(false));
           lastSavedSig = computeSaveSig(buildSaveObject(false));
           broadcastStateNow(true);
+          if (state.dayEnded) setTimeout(() => uiCbs.onDayEnd?.(state), 260);
           notify(`☁️ Oda ${activeRoomCode} bulut kaydı eşitlendi! (Gün ${state.day} • ${DATA.formatTL(state.money)})`, 'success');
           hudDirty = true;
         } else if (hasMeaningfulProgress(curObj) && isNewerSave(curObj, cloudSave)) {
           CLOUD.saveRoom(activeRoomCode, curObj, true, false);
         }
-      }).catch(() => { cloudFetchDone = true; });
+      }).catch(() => {});
     }
     const pr = partnerRole();
     remoteTarget = { x: state.players[pr].x, y: state.players[pr].y, dir: 0, walking: false };
@@ -1260,7 +1267,7 @@ window.DOGALAND_ENGINE = (() => {
               const meta = DATA.getItemMeta(npc.hand);
               const quote = isGulsemin
                 ? `💐 ${meta ? meta.name : 'Malzeme'} doğradım canım!`
-                : `💐 ${meta ? meta.name : 'Malzeme'} tezgahda kuzum!`;
+                : `💐 ${meta ? meta.name : 'Malzeme'} tezgahta kuzum!`;
               emitFloat(npc.x, npc.y - 34, quote, '#f9a8d4');
               addLog(`💐 ${npc.name} mutfak için ${meta ? meta.emoji + ' ' + meta.name : 'malzeme'} doğrayıp ortak tezgaha bıraktı!`);
               hudDirty = true;

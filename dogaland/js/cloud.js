@@ -51,21 +51,38 @@ window.DOGALAND_CLOUD = (() => {
     return `${base}/dogaland_rooms/${encodeURIComponent(code)}.json`;
   }
 
-  async function fetchRoom(code) {
+  let lastFetchOk = {};
+
+  async function fetchRoom(code, retries = 1) {
     const url = roomEndpoint(code);
     if (!url) return null;
-    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
-    try {
-      const res = await fetch(url, { method: 'GET', signal: ctrl?.signal, cache: 'no-store' });
-      if (!res.ok) return null;
-      const data = await res.json();
-      return (data && typeof data.money === 'number') ? data : null;
-    } catch {
-      return null;
-    } finally {
-      if (timer) clearTimeout(timer);
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
+      try {
+        const res = await fetch(url, { method: 'GET', signal: ctrl?.signal, cache: 'no-store' });
+        if (!res.ok) {
+          if (attempt < retries) continue;
+          lastFetchOk[code] = false;
+          return null;
+        }
+        const data = await res.json();
+        lastFetchOk[code] = true;
+        return (data && typeof data.money === 'number') ? data : null;
+      } catch {
+        if (attempt < retries) continue;
+        lastFetchOk[code] = false;
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     }
+    lastFetchOk[code] = false;
+    return null;
+  }
+
+  function wasLastFetchOk(code) {
+    return !!lastFetchOk[code];
   }
 
   async function pushRoomNow(code, obj, keepalive = false) {
@@ -114,6 +131,7 @@ window.DOGALAND_CLOUD = (() => {
     setUrl,
     isEnabled,
     fetchRoom,
+    wasLastFetchOk,
     saveRoom,
     deleteRoom,
   };
