@@ -121,7 +121,9 @@ window.DOGALAND_ENGINE = (() => {
     return c;
   }
   function getBranchDailyIncome() {
-    return state.branches.reduce((acc, id) => acc + (DATA.BRANCHES.find((b) => b.id === id)?.dailyIncome || 0), 0);
+    const branchSum = state.branches.reduce((acc, id) => acc + (DATA.BRANCHES.find((b) => b.id === id)?.dailyIncome || 0), 0);
+    const tierPassive = getTierData().passiveIncome || 0;
+    return branchSum + tierPassive;
   }
   function addLog(m) {
     state.logs.unshift(m);
@@ -197,18 +199,47 @@ window.DOGALAND_ENGINE = (() => {
     return { day: p.day || 1, money: p.money || 0, tier: p.venueTier || 1, branches: (p.branches || []).length, savedAt: p.savedAt || 0 };
   }
 
+  let cloudFetchDone = false;
+  let localDirty = false;
+
+  function hasMeaningfulProgress(s) {
+    if (!s) return false;
+    return (s.day || 1) > 1 || (s.totalEarned || 0) > 0 || (s.venueTier || 1) > 1 ||
+      (s.upgrades && s.upgrades.length > 0) || (s.branches && s.branches.length > 0) ||
+      (s.money !== 1500) || (s.reviews || 0) > 0 || (s.saveVersion || 0) > 0;
+  }
+
+  function writeLocalOnly(code, obj) {
+    if (!code || !obj) return;
+    try { localStorage.setItem(getRoomSaveKey(code), JSON.stringify(obj)); } catch {}
+  }
+
+  // Called BEFORE startGame so a brand-new browser/phone starts on the exact Cloud state on Frame 1!
+  function syncRoomSaveFromCloud(code, cloudSave) {
+    if (!code || !cloudSave || typeof cloudSave.money !== 'number') return false;
+    const localSave = readRoomSave(code);
+    const localEmpty = !hasMeaningfulProgress(localSave);
+    const cloudHasProgress = hasMeaningfulProgress(cloudSave);
+    if ((localEmpty && cloudHasProgress) || isNewerSave(cloudSave, localSave)) {
+      writeLocalOnly(code, cloudSave);
+      return true;
+    }
+    return false;
+  }
+
   function buildSaveObject(bumpVersion = false) {
     if (bumpVersion && isLeader()) {
       state.saveVersion = (state.saveVersion || 0) + 1;
       state.savedAt = Date.now();
+      localDirty = true;
     }
     return {
       day: state.day, money: state.money, totalEarned: state.totalEarned,
       rating: state.rating, reviews: state.reviews, venueTier: state.venueTier,
       unlockedRecipes: state.unlockedRecipes, upgrades: state.upgrades, branches: state.branches,
       dailySpecial: state.dailySpecial,
-      saveVersion: state.saveVersion || 1,
-      savedAt: state.savedAt || Date.now(),
+      saveVersion: state.saveVersion || 0,
+      savedAt: state.savedAt || 0,
     };
   }
 
@@ -216,11 +247,14 @@ window.DOGALAND_ENGINE = (() => {
     if (!activeRoomCode) return;
     try {
       const obj = buildSaveObject(bumpVersion);
+      const isEmptyFresh = !hasMeaningfulProgress(obj) && !localDirty;
       const sig = `${obj.day}|${obj.money}|${obj.totalEarned}|${obj.venueTier}|${obj.unlockedRecipes.length}|${obj.upgrades.length}|${obj.branches.length}|${obj.saveVersion}`;
       if (sig === lastSavedSig && !immediateCloud && !keepalive) return;
       lastSavedSig = sig;
+      if (isEmptyFresh && !immediateCloud) return;
       localStorage.setItem(getRoomSaveKey(activeRoomCode), JSON.stringify(obj));
-      if (CLOUD?.isEnabled() && (isLeader() || bumpVersion)) {
+      const canPushCloud = CLOUD?.isEnabled() && (cloudFetchDone || localDirty || immediateCloud) && (isLeader() || bumpVersion);
+      if (canPushCloud && !isEmptyFresh) {
         CLOUD.saveRoom(activeRoomCode, obj, immediateCloud, keepalive);
       }
     } catch {}
@@ -300,21 +334,28 @@ window.DOGALAND_ENGINE = (() => {
     ensureStaffNpcs();
     state.players.host.active = localRole === 'host' || NET.isConnected();
     state.players.guest.active = localRole === 'guest' || NET.isConnected();
+    cloudFetchDone = !CLOUD?.isEnabled();
+    localDirty = false;
     if (CLOUD?.isEnabled() && activeRoomCode) {
       CLOUD.fetchRoom(activeRoomCode).then((cloudSave) => {
+        cloudFetchDone = true;
         if (!cloudSave || !isLeader()) return;
         const curObj = buildSaveObject(false);
-        if (!state.isOpen && state.customers.length === 0 && isNewerSave(cloudSave, curObj)) {
+        const curEmpty = !hasMeaningfulProgress(curObj);
+        const cloudHasProgress = hasMeaningfulProgress(cloudSave);
+        if (state.customers.length === 0 && ((curEmpty && cloudHasProgress) || isNewerSave(cloudSave, curObj))) {
           applySaveObject(cloudSave);
           ensureStaffNpcs();
           state.players[localRole].active = true;
           if (NET.isConnected()) state.players[partnerRole()].active = true;
-          saveGame(false, false, false);
+          writeLocalOnly(activeRoomCode, buildSaveObject(false));
           broadcastStateNow(true);
-          notify(`☁️ Oda ${activeRoomCode} bulut kaydı yüklendi!`, 'success');
+          notify(`☁️ Oda ${activeRoomCode} bulut kaydı eşitlendi! (Gün ${state.day} • ${DATA.formatTL(state.money)})`, 'success');
           hudDirty = true;
+        } else if (hasMeaningfulProgress(curObj) && isNewerSave(curObj, cloudSave)) {
+          CLOUD.saveRoom(activeRoomCode, curObj, true, false);
         }
-      });
+      }).catch(() => { cloudFetchDone = true; });
     }
     const pr = partnerRole();
     remoteTarget = { x: state.players[pr].x, y: state.players[pr].y, dir: 0, walking: false };
@@ -329,7 +370,7 @@ window.DOGALAND_ENGINE = (() => {
       window.addEventListener('pagehide', () => saveGame(false, true, true));
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveGame(false);
+          saveGame(false, true, true);
         } else {
           lastFrame = performance.now();
           if (isLeader() && NET.isConnected()) broadcastStateNow(false, true);
@@ -785,9 +826,20 @@ window.DOGALAND_ENGINE = (() => {
     if (state.upgrades.includes('cashier_staff')) {
       want.push({ id: 'cashier', kind: 'cashier', name: 'Kasiyer', homeX: 474, homeY: 146 });
     }
-    // FREE & AUTOMATIC at Tier 2+: Gülsemin Hanım & Nurten Hanım (both unlock together!)
-    if (state.venueTier >= 2) {
+    if (state.upgrades.includes('barista_staff')) {
+      want.push({ id: 'barista', kind: 'barista', name: 'İçecekçi', homeX: 646, homeY: 118 });
+    }
+    if (state.upgrades.includes('chef_staff')) {
+      want.push({ id: 'chef', kind: 'chef', name: 'Yardımcı Aşçı', homeX: 416, homeY: 118 });
+    }
+    if (state.upgrades.includes('vip_host_staff')) {
+      want.push({ id: 'vip_host', kind: 'vip_host', name: 'VIP Şef Garson', homeX: 610, homeY: 226 });
+    }
+    // FREE family helpers unlocked from Yönetim -> Aile tab (available at Tier 2+)
+    if (state.upgrades.includes('mom_gulsemin_help')) {
       want.push({ id: 'mom_gulsemin', kind: 'mom_gulsemin', name: 'Gülsemin Hn.', homeX: 90, homeY: 114 });
+    }
+    if (state.upgrades.includes('mom_nurten_help')) {
       want.push({ id: 'mom_nurten', kind: 'mom_nurten', name: 'Nurten Hn.', homeX: 170, homeY: 114 });
     }
     const wantIds = new Set(want.map((w) => w.id));
@@ -896,10 +948,11 @@ window.DOGALAND_ENGINE = (() => {
             emitFloat(65, 132, '🫧 Yıkandı!', '#4cc9f0');
           }
         }
-      } else if (npc.kind === 'waiter') {
+      } else if (npc.kind === 'waiter' || npc.kind === 'vip_host') {
         if (npc.state === 'idle') {
           npc.bubble = null;
-          const orderCust = state.customers.find((c) => c.state === 'waiting_order' && c.tableId);
+          const isClaimedByOtherWaiter = (cid) => (state.staffNpcs || []).some((o) => o !== npc && (o.kind === 'waiter' || o.kind === 'vip_host') && o.targetId === cid);
+          const orderCust = state.customers.find((c) => c.state === 'waiting_order' && c.tableId && !isClaimedByOtherWaiter(c.id));
           if (orderCust) {
             const l = DATA.TABLE_LAYOUT.find((x) => x.id === orderCust.tableId);
             npc.state = 'to_order'; npc.targetId = orderCust.id;
@@ -912,7 +965,7 @@ window.DOGALAND_ENGINE = (() => {
           for (let i = 0; i < state.passItems.length; i++) {
             const pi = state.passItems[i];
             const itemId = typeof pi === 'string' ? pi : pi.item;
-            const c = state.customers.find((x) => x.state === 'waiting_food' && x.orderItems.some((it) => !it.served && it.recipeId === itemId));
+            const c = state.customers.find((x) => x.state === 'waiting_food' && !isClaimedByOtherWaiter(x.id) && x.orderItems.some((it) => !it.served && it.recipeId === itemId));
             if (c) { pickIdx = i; serveCust = c; break; }
           }
           if (pickIdx !== -1 && serveCust) {
@@ -1061,6 +1114,74 @@ window.DOGALAND_ENGINE = (() => {
             npc.bubble = null;
           }
         }
+      } else if (npc.kind === 'barista' || npc.kind === 'chef') {
+        const isBarista = npc.kind === 'barista';
+        const isMatchingRecipe = (r) => {
+          if (!r) return false;
+          const isDrink = r.station === 'coffee' || r.station === 'bar';
+          if (isBarista) return isDrink && (!r.requiresBar || state.upgrades.includes('bar_fridge_upgrade'));
+          return !isDrink && (!r.requiresTier || state.venueTier >= r.requiresTier);
+        };
+        if (npc.state === 'idle') {
+          npc.bubble = null;
+          moveNpcToward(npc, npc.homeX, npc.homeY, 125, dt);
+          npc.timer -= dt;
+          if (npc.timer <= 0) {
+            npc.timer = isBarista ? 3.2 : 4.4;
+            if (state.passItems.length < 5) {
+              // Find an unserved ordered dish/drink not already on pass or being made by another NPC
+              let wantedRecipe = null;
+              for (const c of state.customers) {
+                if (c.state !== 'waiting_food') continue;
+                for (const it of c.orderItems || []) {
+                  if (it.served) continue;
+                  const r = DATA.getRecipe(it.recipeId);
+                  if (!isMatchingRecipe(r)) continue;
+                  const alreadyOnPass = state.passItems.some((pi) => (typeof pi === 'string' ? pi : pi.item) === r.id);
+                  const alreadyCooking = (state.staffNpcs || []).some((o) => o !== npc && (o.targetId === r.id || o.hand === r.id));
+                  if (!alreadyOnPass && !alreadyCooking) { wantedRecipe = r; break; }
+                }
+                if (wantedRecipe) break;
+              }
+              if (wantedRecipe) {
+                npc.targetId = wantedRecipe.id;
+                npc.targetX = isBarista
+                  ? (wantedRecipe.station === 'bar' ? 905 : 646)
+                  : (wantedRecipe.station === 'oven' ? 530 : wantedRecipe.station === 'toaster' ? 292 : 412);
+                npc.targetY = 110;
+                npc.state = 'to_station';
+                npc.bubble = isBarista ? `☕ ${wantedRecipe.emoji} Hazırlıyor` : `👨‍🍳 ${wantedRecipe.emoji} Pişiriyor`;
+              }
+            }
+          }
+        } else if (npc.state === 'to_station') {
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 150, dt)) {
+            npc.state = 'making';
+            npc.timer = isBarista ? 2.2 : 3.0;
+          }
+        } else if (npc.state === 'making') {
+          npc.walking = false;
+          npc.timer -= dt;
+          if (npc.timer <= 0) {
+            npc.hand = npc.targetId;
+            npc.state = 'to_pass';
+            npc.bubble = '🍽️ Tezgaha';
+          }
+        } else if (npc.state === 'to_pass') {
+          if (moveNpcToward(npc, isBarista ? 316 : 258, 146, 155, dt)) {
+            if (npc.hand && state.passItems.length < 6) {
+              const r = DATA.getRecipe(npc.hand);
+              state.passItems.push({ item: npc.hand, quality: isBarista ? 94 : 93, by: npc.kind });
+              emitSfx(isBarista ? 'playPour' : 'playDing');
+              emitFloat(npc.x, npc.y - 30, `${r ? r.emoji : '🍽️'} ${npc.name} hazırladı!`, isBarista ? '#38bdf8' : '#fbbf24');
+              hudDirty = true;
+            }
+            npc.hand = null;
+            npc.targetId = null;
+            npc.state = 'idle';
+            npc.bubble = null;
+          }
+        }
       }
     }
   }
@@ -1119,7 +1240,8 @@ window.DOGALAND_ENGINE = (() => {
 
     const prefersBar = partySize === 1 && (isMidnightBar || orderItems.every((it) => DATA.getRecipe(it.recipeId)?.requiresBar));
     const hasDecor = state.upgrades.includes('cozy_decor');
-    const maxPatience = (isCritic ? 88 : isVip ? 90 : 108) * (hasDecor ? 1.2 : 1) * (1 + (partySize - 1) * 0.14);
+    const winterGardenBonus = state.venueTier >= 7 ? 1.25 : 1;
+    const maxPatience = (isCritic ? 88 : isVip ? 90 : 108) * (hasDecor ? 1.2 : 1) * winterGardenBonus * (1 + (partySize - 1) * 0.14);
 
     const slotIdx = queueList.length;
     const leadName = DATA.CUSTOMER_NAMES[Math.floor(Math.random() * DATA.CUSTOMER_NAMES.length)];
@@ -1640,7 +1762,10 @@ window.DOGALAND_ENGINE = (() => {
         if (c.isVip) tipRate += 0.22;
         if (c.isCritic) tipRate += 0.25;
         if (state.upgrades.includes('cozy_decor')) tipRate += 0.12;
-        if (state.venueTier >= 4) tipRate += 0.14;
+        const tierInfo = getTierData();
+        if (tierInfo.tipBonus) tipRate += tierInfo.tipBonus;
+        if (state.upgrades.includes('vip_host_staff') && (c.isVip || c.isCritic)) tipRate += 0.25;
+        if (state.venueTier >= 9 && (c.isVip || c.isCritic)) tipRate += 0.22;
         const hour = Math.floor(state.clockMinutes / 60);
         if (hour >= 22 && state.venueTier >= 3) tipRate += 0.35;
         else if (hour >= 19 && state.venueTier >= 3) tipRate += 0.18;
@@ -1818,13 +1943,22 @@ window.DOGALAND_ENGINE = (() => {
       case 'buy_upgrade': {
         const u = DATA.UPGRADES.find((x) => x.id === action.upgradeId);
         if (!u || state.upgrades.includes(u.id) || state.money < u.cost) return;
+        if (u.requiresTier && state.venueTier < u.requiresTier) return;
         state.money -= u.cost; state.upgrades.push(u.id); ensureStaffNpcs();
         emitSfx('playLevelUp');
-        addLog(`🔧 Yükseltme alındı: ${u.emoji} ${u.name}`);
-        if (u.id === 'bar_fridge_upgrade') {
-          emitToast('🧊 Bar İçecek Dolabı kuruldu! Alkollü & Alkolsüz kokteyl servisi artık aktif!', 'success');
+        if (u.id === 'mom_gulsemin_help') {
+          emitToast('💐 Gülsemin Hanım mutfağa ücretsiz desteğe geldi! ❤️', 'success');
+          addLog('💐 Gülsemin Hanım artık buzdolabı tarafında malzemeleri doğrayıp yardımcı oluyor! ❤️');
+        } else if (u.id === 'mom_nurten_help') {
+          emitToast('🌸 Nurten Hanım mutfağa ücretsiz desteğe geldi! ❤️', 'success');
+          addLog('🌸 Nurten Hanım artık buzdolabı tarafında malzemeleri doğrayıp yardımcı oluyor! ❤️');
+        } else {
+          addLog(`🔧 Yükseltme alındı: ${u.emoji} ${u.name}`);
+          if (u.id === 'bar_fridge_upgrade') {
+            emitToast('🧊 Bar İçecek Dolabı kuruldu! Alkollü & Alkolsüz kokteyl servisi artık aktif!', 'success');
+          }
         }
-        saveGame();
+        saveGame(true, true);
         break;
       }
 
@@ -1834,8 +1968,8 @@ window.DOGALAND_ENGINE = (() => {
         state.money -= next.cost; state.venueTier = next.tier;
         ensureStaffNpcs();
         if (next.tier === 2) {
-          emitToast('💐 Sürpriz! Gülsemin Hanım & Nurten Hanım mutfağa ücretsiz desteğe geldi! ❤️', 'success');
-          addLog('💐 Gülsemin Hanım ve Nurten Hanım artık buzdolabı tarafında malzemeleri doğrayıp yardımcı oluyor! ❤️');
+          emitToast('❤️ Yönetim → Aile sekmesinde Gülsemin Hanım & Nurten Hanım ücretsiz açılabilir!', 'success');
+          addLog("❤️ Seviye 2 açıldı! Yönetim → Aile sekmesinden Gülsemin Hanım ve Nurten Hanım'ı ücretsiz mutfağa çağırabilirsin.");
         }
         if (next.hasBar) {
           DATA.RECIPES.filter((r) => r.autoUnlockWithBar).forEach((r) => {
@@ -1855,7 +1989,7 @@ window.DOGALAND_ENGINE = (() => {
         const b = DATA.BRANCHES.find((x) => x.id === action.branchId);
         if (!b || state.branches.includes(b.id) || state.money < b.cost) return;
         state.money -= b.cost; state.branches.push(b.id);
-        emitSfx('playLevelUp'); addLog(`🌍 YENİ ŞUBE: ${b.name} (+${DATA.formatTL(b.dailyIncome)}/gün)`); saveGame();
+        emitSfx('playLevelUp'); addLog(`🌍 YENİ ŞUBE: ${b.name} (+${DATA.formatTL(b.dailyIncome)}/gün)`); saveGame(true, true);
         break;
       }
     }
@@ -1896,6 +2030,6 @@ window.DOGALAND_ENGINE = (() => {
   return {
     init, getState: () => state, getLocalRole: () => localRole, getLocalPlayer, getNearestTarget: () => nearestTarget,
     getTierData, getDailyFixedCost, getBranchDailyIncome, getConsumeInfo, dispatchAction, sendEmote, setLocalActivity, toggleSyncedMusic, setWalkTarget, clearWalkTarget, notify,
-    getSaveSummary, saveGame, resetSave, exportSaveJSON, importSaveJSON, hasLegacySave, migrateLegacyToRoom, getActiveRoomCode: () => activeRoomCode,
+    getSaveSummary, saveGame, resetSave, syncRoomSaveFromCloud, exportSaveJSON, importSaveJSON, hasLegacySave, migrateLegacyToRoom, getActiveRoomCode: () => activeRoomCode,
   };
 })();

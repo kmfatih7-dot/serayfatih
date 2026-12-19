@@ -209,10 +209,38 @@ window.DOGALAND_RENDERER = (() => {
     c.fillStyle = 'rgba(255, 224, 178, 0.22)';
     c.fillRect(0, 230, WORLD_W, 2);
 
-    // Woven Bistro Rugs
-    drawRugOn(c, 68, 266, 510, 134, '#9b3d35', '#d9a468');
+    // Woven Bistro Rugs (festive crimson & gold + expanded wings for Lv.5, Lv.7, Lv.9-10!)
+    drawRugOn(c, 68, 266, 510, 134, '#991b1b', '#fbbf24');
     if (tier >= 3) {
-      drawRugOn(c, 110, 430, 620, 128, '#2b4c57', '#d4a373');
+      drawRugOn(c, 110, 430, 620, 128, '#14532d', '#f59e0b');
+    }
+    if (tier >= 5) {
+      // Lv.5+ Canlı Caz Sahnesi (Live Jazz Stage corner)
+      rrectOn(c, 14, 424, 86, 114, 14);
+      c.fillStyle = 'rgba(88, 28, 135, 0.55)'; c.fill();
+      c.strokeStyle = '#f59e0b'; c.lineWidth = 2; c.stroke();
+      c.font = '22px serif'; c.textAlign = 'center';
+      c.fillText('🎷', 57, 474);
+      c.fillStyle = '#fde68a'; c.font = '800 9px "Plus Jakarta Sans", sans-serif';
+      c.fillText('CAZ SAHNE', 57, 498);
+    }
+    if (tier >= 7) {
+      // Lv.7+ Kış Bahçesi Şöminesi (Cozy Fireplace on right wall)
+      rrectOn(c, 1006, 310, 96, 98, 14);
+      c.fillStyle = '#451a03'; c.fill();
+      c.strokeStyle = '#f59e0b'; c.lineWidth = 2.5; c.stroke();
+      c.fillStyle = '#ea580c';
+      c.beginPath(); c.arc(1054, 362, 22, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.arc(1054, 364, 11, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fef3c7'; c.font = '800 8.5px "Plus Jakarta Sans", sans-serif'; c.textAlign = 'center';
+      c.fillText('🔥 ŞÖMİNE', 1054, 396);
+    }
+    if (tier >= 9) {
+      // Lv.9-10 Michelin & Gold Gala Border Trim
+      c.strokeStyle = 'rgba(251, 191, 36, 0.55)';
+      c.lineWidth = 3;
+      c.strokeRect(8, 240, WORLD_W - 16, WORLD_H - 254);
     }
 
     // Storefront Glass Windows (Bottom Border Left & Right)
@@ -271,6 +299,57 @@ window.DOGALAND_RENDERER = (() => {
       c.fillStyle = '#f59e0b';
       c.beginPath(); c.arc(px, py, 5, 0, Math.PI * 2); c.fill();
     });
+
+    // --- 4. CACHED STATIC HOLIDAY DECORATIONS (0 per-frame cost on mobile!) ---
+    c.save();
+    c.strokeStyle = 'rgba(21, 128, 61, 0.58)';
+    c.lineWidth = 4.5;
+    c.beginPath(); c.moveTo(16, 233); c.lineTo(WORLD_W - 16, 233); c.stroke();
+    c.strokeStyle = 'rgba(255, 240, 200, 0.26)';
+    c.lineWidth = 1.2;
+    for (const baseY of [8, 233]) {
+      c.beginPath();
+      for (let x = 20; x <= WORLD_W - 20; x += 40) {
+        const sag = Math.sin(((x - 20) / 40) * Math.PI) * 6;
+        if (x === 20) c.moveTo(x, baseY);
+        else c.quadraticCurveTo(x - 20, baseY + 6 + sag * 0.35, x, baseY);
+      }
+      c.stroke();
+    }
+    for (const [wx, wy] of [[146, 232], [568, 232], [734, 232], [428, 594], [592, 594]]) {
+      c.strokeStyle = '#15803d'; c.lineWidth = 5;
+      c.beginPath(); c.arc(wx, wy, 9, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#22c55e'; c.lineWidth = 1.6;
+      c.beginPath(); c.arc(wx, wy, 9, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#ef4444';
+      c.beginPath(); c.arc(wx, wy - 9, 3.2, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.arc(wx - 7, wy + 2, 1.8, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(wx + 7, wy + 2, 1.8, 0, Math.PI * 2); c.fill();
+    }
+    for (const [tx, ty, sc] of [[46, WORLD_H - 46, 1.05], [WORLD_W - 46, WORLD_H - 46, 0.95]]) {
+      c.save(); c.translate(tx, ty); c.scale(sc, sc);
+      const glow = c.createRadialGradient(0, -18, 4, 0, -18, 44);
+      glow.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
+      glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      c.fillStyle = glow; c.beginPath(); c.arc(0, -18, 44, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#5c3a21'; c.fillRect(-5, 6, 10, 12);
+      for (const L of [{ y: 10, w: 28, h: 22, col: '#14532d' }, { y: -4, w: 23, h: 20, col: '#166534' }, { y: -18, w: 17, h: 18, col: '#15803d' }]) {
+        c.fillStyle = L.col;
+        c.beginPath(); c.moveTo(0, L.y - L.h); c.lineTo(-L.w, L.y); c.lineTo(L.w, L.y); c.closePath(); c.fill();
+        c.strokeStyle = '#052e16'; c.lineWidth = 1.2; c.stroke();
+      }
+      c.font = '16px serif'; c.textAlign = 'center'; c.fillText('⭐', 0, -34);
+      rrectOn(c, -22, 10, 12, 10, 2); c.fillStyle = '#dc2626'; c.fill();
+      c.fillStyle = '#fde047'; c.fillRect(-17, 10, 2, 10); c.fillRect(-22, 14, 12, 2);
+      rrectOn(c, 10, 11, 13, 9, 2); c.fillStyle = '#2563eb'; c.fill();
+      c.fillStyle = '#f8fafc'; c.fillRect(15.5, 11, 2, 9); c.fillRect(10, 14.5, 13, 2);
+      c.restore();
+    }
+    c.globalAlpha = 0.55; c.fillStyle = '#e0f2fe';
+    rrectOn(c, 44, WORLD_H - 11, 356, 4, 2); c.fill();
+    rrectOn(c, 620, WORLD_H - 11, 192, 4, 2); c.fill();
+    c.restore();
   }
 
   function drawRugOn(c, x, y, w, h, mainColor, borderColor) {
@@ -653,9 +732,12 @@ window.DOGALAND_RENDERER = (() => {
       ctx.strokeStyle = isNear ? '#ffd166' : '#5e3b22';
       ctx.stroke();
 
-      // Linen Runner
-      ctx.fillStyle = 'rgba(255, 248, 236, 0.76)';
+      // Festive Red & Gold Holiday Table Runner
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.82)';
       ctx.fillRect(x + 36, y + 4, 32, h - 8);
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.72)';
+      ctx.fillRect(x + 38, y + 4, 2, h - 8);
+      ctx.fillRect(x + 64, y + 4, 2, h - 8);
 
       // Flickering Candle
       ctx.fillStyle = '#e07a5f';
@@ -752,8 +834,14 @@ window.DOGALAND_RENDERER = (() => {
         outfit = '#1e293b'; apron = '#ffffff'; skin = '#f5cba7'; hair = '#1c1917'; badge = '🧾';
       } else if (n.kind === 'cashier') {
         outfit = '#6d28d9'; apron = '#ede9fe'; skin = '#f7d3b5'; hair = '#451a03'; badge = '💼';
+      } else if (n.kind === 'barista') {
+        outfit = '#78350f'; apron = '#fef3c7'; skin = '#f5cba7'; hair = '#292524'; badge = '☕';
+      } else if (n.kind === 'chef') {
+        outfit = '#f8fafc'; apron = '#e2e8f0'; skin = '#f6cfb2'; hair = '#1c1917'; badge = '👨‍🍳';
+      } else if (n.kind === 'vip_host') {
+        outfit = '#0f172a'; apron = '#fbbf24'; skin = '#f7d3b5'; hair = '#1e1b4b'; badge = '👑';
       } else if (isMomG) {
-        outfit = '#fdf2f8'; apron = '#db2777'; skin = '#f8d5ba'; hair = '#5c3a21'; scarf = '#f472b6'; badge = '💐';
+        outfit = '#fdf2f8'; apron = '#db2777'; skin = '#f8d5ba'; hair = '#5c3a21'; scarf = null; badge = '💐';
       } else if (isMomN) {
         outfit = '#ecfdf5'; apron = '#d97706'; skin = '#f6cfb2'; hair = '#4a2e1b'; scarf = '#34d399'; badge = '🌸';
       }
@@ -777,6 +865,15 @@ window.DOGALAND_RENDERER = (() => {
       rrect(x - 8, y + 1, 16, 15, 4);
       ctx.fillStyle = apron; ctx.fill();
 
+      // Back hair for Gülsemin Hn. (soft shoulder-length waves, no headscarf)
+      if (isMomG) {
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.ellipse(x - 10, y - 9, 5.5, 9, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(x + 10, y - 9, 5.5, 9, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Head
       ctx.fillStyle = skin;
       ctx.beginPath(); ctx.arc(x, y - 14, 12.5, 0, Math.PI * 2); ctx.fill();
@@ -796,10 +893,26 @@ window.DOGALAND_RENDERER = (() => {
         // Hair
         ctx.fillStyle = hair;
         ctx.beginPath(); ctx.arc(x, y - 17, 12.6, Math.PI, 0); ctx.fill();
+        if (isMomG) {
+          // Soft side bangs framing face
+          ctx.beginPath();
+          ctx.arc(x - 8, y - 17, 5, 0, Math.PI * 2);
+          ctx.arc(x + 8, y - 17, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         if (n.kind === 'waiter') {
           // Little red bowtie
           ctx.fillStyle = '#ef4444';
           ctx.beginPath(); ctx.arc(x, y - 2, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        if (n.kind === 'chef') {
+          // White Chef Toque Hat
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(x - 6, y - 27, 6, 0, Math.PI * 2); ctx.arc(x, y - 30, 7, 0, Math.PI * 2); ctx.arc(x + 6, y - 27, 6, 0, Math.PI * 2); ctx.fill();
+          rrect(x - 10, y - 25, 20, 6, 2); ctx.fill();
+        } else if (n.kind === 'vip_host') {
+          ctx.font = '13px serif'; ctx.textAlign = 'center';
+          ctx.fillText('👑', x, y - 28);
         }
       }
 
@@ -1104,59 +1217,52 @@ window.DOGALAND_RENDERER = (() => {
 
   function drawHolidayAmbience(dt, t) {
     ctx.save();
-
-    // 1. Subtle warm fairy lights draped along the top wall
-    const bulbColors = ['#fde047', '#f87171', '#34d399', '#93c5fd', '#fbbf24'];
-    ctx.strokeStyle = 'rgba(255, 240, 200, 0.22)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let x = 24; x <= WORLD_W - 24; x += 48) {
-      const sag = Math.sin(((x - 24) / 48) * Math.PI) * 7;
-      if (x === 24) ctx.moveTo(x, 8);
-      else ctx.quadraticCurveTo(x - 24, 15 + sag * 0.4, x, 8);
-    }
-    ctx.stroke();
-
-    for (let i = 0; i < 23; i++) {
-      const bx = 36 + i * 48;
-      const by = 11 + Math.sin(i * 1.1) * 2.5;
-      const col = bulbColors[i % bulbColors.length];
-      const glow = 0.45 + 0.45 * Math.sin(t * 2.4 + i * 0.9);
-      ctx.globalAlpha = glow * 0.32;
-      ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(bx, by, 7.5, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.65 + glow * 0.35;
-      ctx.beginPath(); ctx.arc(bx, by, 2.4, 0, Math.PI * 2); ctx.fill();
+    const bulbColors = ['#fde047', '#f87171', '#34d399', '#93c5fd', '#fbbf24', '#f472b6'];
+    const isMob = window.innerWidth <= 900;
+    const step = isMob ? 2 : 1;
+    for (let sIdx = 0; sIdx < 2; sIdx++) {
+      const baseY = sIdx === 0 ? 8 : 233;
+      for (let i = 0; i < 27; i += step) {
+        const bx = 30 + i * 40;
+        const by = baseY + 3 + Math.sin(i * 1.1 + sIdx) * 2.5;
+        const col = bulbColors[(i + sIdx * 2) % bulbColors.length];
+        const glow = 0.45 + 0.55 * Math.sin(t * 2.8 + i * 0.85 + sIdx * 1.7);
+        ctx.fillStyle = col;
+        if (!isMob) {
+          ctx.globalAlpha = glow * 0.34;
+          ctx.beginPath(); ctx.arc(bx, by, 7, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 0.74 + glow * 0.26;
+        ctx.beginPath(); ctx.arc(bx, by, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
-    // 2. Delicate warm-gold "Happy New Year Seray" festive emblem at top center
-    ctx.globalAlpha = 0.88;
+    const orbs = [[-12, 4, '#ef4444'], [10, 3, '#fde047'], [0, -1, '#38bdf8'], [-8, -10, '#f472b6'], [8, -11, '#ef4444'], [0, -21, '#fde047']];
+    for (const [tx, ty, sc] of [[46, WORLD_H - 46, 1.05], [WORLD_W - 46, WORLD_H - 46, 0.95]]) {
+      for (let idx = 0; idx < orbs.length; idx++) {
+        const [ox, oy, col] = orbs[idx];
+        ctx.globalAlpha = 0.58 + 0.42 * Math.sin(t * 3.5 + idx * 1.4 + tx);
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(tx + ox * sc, ty + oy * sc, 3.0 * sc, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    ctx.globalAlpha = 0.92;
     ctx.font = '700 13px "Fraunces", serif';
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(15, 10, 8, 0.55)';
-    rrect(WORLD_W / 2 - 118, 17, 236, 22, 11);
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.72)';
+    rrect(WORLD_W / 2 - 148, 16, 296, 23, 11);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.68)';
+    ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.fillStyle = '#fef08a';
-    ctx.fillText('✨ Happy New Year Seray 🎄', WORLD_W / 2, 32.5);
+    ctx.fillText('🎄 ✨ Happy New Year Seray • 2026 ✨ 🎄', WORLD_W / 2, 32);
 
-    // 3. Cozy miniature decorated holiday tree in the storefront corner
-    const tx = 44, ty = WORLD_H - 44;
-    const treeGlow = ctx.createRadialGradient(tx, ty - 8, 4, tx, ty - 8, 36);
-    treeGlow.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
-    treeGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = treeGlow;
-    ctx.beginPath(); ctx.arc(tx, ty - 8, 36, 0, Math.PI * 2); ctx.fill();
-    ctx.font = '32px serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🎄', tx, ty + 4);
-
-    // 4. Gentle slow-drifting snowflakes
     ctx.fillStyle = '#ffffff';
-    for (const s of snowFlakes) {
+    const flakeLimit = isMob ? 24 : snowFlakes.length;
+    for (let i = 0; i < flakeLimit; i++) {
+      const s = snowFlakes[i];
       s.y += s.vy * dt;
       s.x += (s.vx + Math.sin(t * 0.9 + s.phase) * 9) * dt;
       if (s.y > WORLD_H + 8) { s.y = -8; s.x = Math.random() * WORLD_W; }
@@ -1167,7 +1273,6 @@ window.DOGALAND_RENDERER = (() => {
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
-
     ctx.restore();
   }
 

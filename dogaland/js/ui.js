@@ -130,7 +130,7 @@
       showToast(`Oda ${c} davet linki kopyalandı! ❤️`, 'success');
     });
 
-    const doEnterRoom = () => {
+    const doEnterRoom = async () => {
       const c = getLobbyRoomCode();
       if (!c) {
         if (st) { st.textContent = 'Lütfen 4 haneli bir oda kodu girin (Örn: 4829).'; st.className = 'net-status error'; }
@@ -139,6 +139,18 @@
       try { localStorage.setItem('dogaland_last_room', c); } catch {}
       const enterBtn = document.getElementById('btn-enter-room');
       if (enterBtn) enterBtn.disabled = true;
+
+      // CLOUD-FIRST: Oyuna girmeden ÖNCE Firebase'den en güncel oda kaydını çek!
+      if (CLOUD && CLOUD.isEnabled()) {
+        if (st) { st.textContent = `☁️ Oda ${c} bulut kaydı yükleniyor...`; st.className = 'net-status waiting'; }
+        try {
+          const cloudSave = await CLOUD.fetchRoom(c);
+          if (cloudSave && ENGINE.syncRoomSaveFromCloud) {
+            ENGINE.syncRoomSaveFromCloud(c, cloudSave);
+          }
+        } catch {}
+      }
+
       if (st) { st.textContent = `Oda ${c} açılıyor / bağlanılıyor...`; st.className = 'net-status waiting'; }
       NET.setCallbacks({
         onError: (m) => {
@@ -179,6 +191,7 @@
     });
   }
 
+  let lobbyCloudReqId = 0;
   function updateSaveBadge() {
     const b = document.getElementById('save-info-badge');
     const r = document.getElementById('btn-reset-save');
@@ -197,12 +210,31 @@
       r?.classList.remove('hidden');
       m?.classList.add('hidden');
     } else {
-      b.textContent = `✨ Oda ${c}: Yeni Dükkan (İlerleme bu koda kaydedilir)${cloudTag}`;
+      b.textContent = (CLOUD && CLOUD.isEnabled())
+        ? `☁️ Oda ${c}: Bulutta kayıt aranıyor...`
+        : `✨ Oda ${c}: Yeni Dükkan (İlerleme bu koda kaydedilir)`;
       r?.classList.add('hidden');
       if (m) m.classList.toggle('hidden', !ENGINE.hasLegacySave());
     }
     const cb = document.getElementById('btn-cloud-config');
     if (cb) cb.textContent = (CLOUD && CLOUD.isEnabled()) ? '☁️ Bulut: Açık ✓' : '☁️ Bulut Kayıt';
+
+    if (CLOUD && CLOUD.isEnabled()) {
+      const reqId = ++lobbyCloudReqId;
+      CLOUD.fetchRoom(c).then((cs) => {
+        if (reqId !== lobbyCloudReqId || getLobbyRoomCode() !== c) return;
+        if (cs && typeof cs.money === 'number') {
+          const isReal = (cs.day || 1) > 1 || (cs.totalEarned || 0) > 0 || (cs.venueTier || 1) > 1 || cs.money !== 1500 || (cs.saveVersion || 0) > 0;
+          if (!sum || (isReal && ((cs.day || 1) > sum.day || (cs.saveVersion || 0) > (sum.saveVersion || 0) || (cs.savedAt || 0) > (sum.savedAt || 0)))) {
+            b.textContent = `☁️ Oda ${c} (Bulut): Gün ${cs.day || 1} • ${DATA.formatTL(cs.money)} • Lv.${cs.venueTier || 1} • ${(cs.branches || []).length} Şube`;
+            r?.classList.remove('hidden');
+            m?.classList.add('hidden');
+          }
+        } else if (!sum) {
+          b.textContent = `✨ Oda ${c}: Yeni Dükkan (İlerleme buluta kaydedilir)`;
+        }
+      }).catch(() => {});
+    }
   }
 
   function startGame(role, roomCode) {
@@ -638,23 +670,25 @@
     document.querySelectorAll('#shop-tabs .tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === currentShopTab));
     const el = document.getElementById('shop-content');
 
-    if (currentShopTab === 'equipment' || currentShopTab === 'staff') {
+    if (currentShopTab === 'equipment' || currentShopTab === 'staff' || currentShopTab === 'family') {
       el.innerHTML = DATA.UPGRADES.filter((u) => u.tab === currentShopTab)
         .map((u) => {
           const owned = state.upgrades.includes(u.id);
           const tierOk = !u.requiresTier || state.venueTier >= u.requiresTier;
           const ok = !owned && tierOk && state.money >= u.cost;
+          const priceLabel = owned ? (u.tab === 'family' ? 'Mutfakta ✅' : 'Alındı ✅') : (u.cost === 0 ? 'Ücretsiz ❤️' : DATA.formatTL(u.cost));
+          const btnLabel = tierOk ? (u.cost === 0 ? 'Ücretsiz Çağır ❤️' : 'Satın Al') : `Seviye ${u.requiresTier} Gerekli`;
           return `<div class="item-card ${owned ? 'owned' : ''}">
-            <div style="display:flex;justify-content:space-between;"><strong>${u.emoji} ${u.name}</strong><strong class="${owned ? 'c-green' : 'c-gold'}">${owned ? 'Alındı ✅' : DATA.formatTL(u.cost)}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><strong>${u.emoji} ${u.name}</strong><strong class="${owned || u.cost === 0 ? 'c-green' : 'c-gold'}">${priceLabel}</strong></div>
             <p style="font-size:12px;color:var(--muted)">${u.desc}</p>
-            ${!owned ? `<button class="btn btn-sm btn-primary" data-bu="${u.id}" ${ok ? '' : 'disabled'}>${tierOk ? 'Satın Al' : `Seviye ${u.requiresTier} Gerekli`}</button>` : ''}
+            ${!owned ? `<button class="btn btn-sm btn-primary" data-bu="${u.id}" ${ok ? '' : 'disabled'}>${btnLabel}</button>` : ''}
           </div>`;
         })
         .join('');
       el.querySelectorAll('[data-bu]').forEach((b) =>
         b.addEventListener('click', () => {
           ENGINE.dispatchAction({ type: 'buy_upgrade', upgradeId: b.dataset.bu });
-          if (ENGINE.getLocalRole() === 'host') openShop();
+          if (NET.isLeader()) openShop();
         })
       );
     } else if (currentShopTab === 'recipes') {
@@ -673,7 +707,7 @@
       el.querySelectorAll('[data-br]').forEach((b) =>
         b.addEventListener('click', () => {
           ENGINE.dispatchAction({ type: 'unlock_recipe', recipeId: b.dataset.br });
-          if (ENGINE.getLocalRole() === 'host') openShop();
+          if (NET.isLeader()) openShop();
         })
       );
     } else if (currentShopTab === 'venue') {
@@ -689,7 +723,7 @@
       el.querySelectorAll('[data-vt]').forEach((b) =>
         b.addEventListener('click', () => {
           ENGINE.dispatchAction({ type: 'upgrade_tier' });
-          if (ENGINE.getLocalRole() === 'host') openShop();
+          if (NET.isLeader()) openShop();
         })
       );
     } else if (currentShopTab === 'branches') {
@@ -705,7 +739,7 @@
       el.querySelectorAll('[data-bb]').forEach((b) =>
         b.addEventListener('click', () => {
           ENGINE.dispatchAction({ type: 'buy_branch', branchId: b.dataset.bb });
-          if (ENGINE.getLocalRole() === 'host') openShop();
+          if (NET.isLeader()) openShop();
         })
       );
     }
@@ -730,7 +764,7 @@
       b.querySelectorAll('[data-ao]').forEach((btn) =>
         btn.addEventListener('click', () => {
           ENGINE.dispatchAction({ type: 'accept_online', orderId: btn.dataset.ao });
-          if (ENGINE.getLocalRole() === 'host') openOnlineTablet();
+          if (NET.isLeader()) openOnlineTablet();
         })
       );
     }
@@ -771,6 +805,7 @@
             <button id="s-exp" class="btn btn-sm btn-dark">📋 JSON Kopyala</button>
             <button id="s-imp" class="btn btn-sm btn-outline">📥 JSON Yükle</button>
             <button id="s-cloud" class="btn btn-sm btn-accent">☁️ Bulut Kayıt ${(CLOUD && CLOUD.isEnabled()) ? "(Aktif ✓)" : "Bağla"}</button>
+            <button id="s-del" class="btn btn-sm btn-danger-ghost">🗑️ Bu Odayı Sıfırla</button>
           </div>
         </div>
       </div>`;
@@ -784,6 +819,14 @@
       if (saved) { ENGINE.saveGame(true, true); showToast('☁️ Bulut Kayıt bağlandı ve senkronize edildi!', 'success'); }
       else showToast('☁️ Bulut Kayıt kapatıldı.', 'info');
       openSettings();
+    });
+    b.querySelector('#s-del')?.addEventListener('click', () => {
+      const rc = ENGINE.getActiveRoomCode ? ENGINE.getActiveRoomCode() : room;
+      if (confirm(`Oda ${rc} kaydı hem BULUTTAN hem bu cihazdan tamamen silinsin mi?`) && confirm('Emin misiniz? Bu işlem geri alınamaz!')) {
+        ENGINE.resetSave(rc);
+        showToast(`🗑️ Oda ${rc} kaydı buluttan ve cihazdan silindi.`, 'info');
+        setTimeout(() => window.location.reload(), 650);
+      }
     });
     b.querySelector('#s-exp')?.addEventListener('click', () => { navigator.clipboard?.writeText(ENGINE.exportSaveJSON()); showToast('Kayıt panoya kopyalandı!', 'success'); });
     b.querySelector('#s-imp')?.addEventListener('click', () => {

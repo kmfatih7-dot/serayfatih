@@ -55,7 +55,7 @@ window.DOGALAND_CLOUD = (() => {
     const url = roomEndpoint(code);
     if (!url) return null;
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3800) : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
     try {
       const res = await fetch(url, { method: 'GET', signal: ctrl?.signal, cache: 'no-store' });
       if (!res.ok) return null;
@@ -95,7 +95,7 @@ window.DOGALAND_CLOUD = (() => {
     saveTimers[code] = setTimeout(() => {
       delete saveTimers[code];
       pushRoomNow(code, obj, false);
-    }, 3500);
+    }, 1000);
   }
 
   async function deleteRoom(code) {

@@ -437,36 +437,48 @@ window.DOGALAND_DATA = (() => {
   ];
 
   const VENUE_TIERS = [
-    { tier: 1, name: 'Dogaland Mahalle Kahvaltıcısı & Kafe', cost: 0, tables: 3, dailyRent: 280, hasOven: false, hasOnline: false, hasBar: false, closeHour: 20, desc: 'Sıcak ahşap zeminli butik kafe! 3 masa, Tost Makinesi, Bakır Ocak ve Kahve Barı. Mesai: 08:00–20:00.' },
-    { tier: 2, name: 'Dogaland Kafe, Taş Fırın & Express', cost: 18000, tables: 5, dailyRent: 680, hasOven: true, hasOnline: true, hasBar: false, closeHour: 22, desc: 'Taş Fırın, 5 masa, Online Sipariş, Çiftler (2 kişi) + 💐 Gülsemin Hanım & Nurten Hanım ücretsiz mutfak desteğine gelir!' },
-    { tier: 3, name: 'Dogaland Bistro & Gece Kokteyl Barı', cost: 65000, tables: 8, dailyRent: 1450, hasOven: true, hasOnline: true, hasBar: true, closeHour: 26, desc: 'Neon Kokteyl Barı + 2 Bar Taburesi + 3–4 kişilik kalabalık masalar & Kasa Görevlisi açılır! Gece 02:00 mesaisi.' },
-    { tier: 4, name: 'Dogaland Fine-Dining & Gece Lounge', cost: 220000, tables: 10, dailyRent: 3200, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: '10 oturma alanı, VIP konuklar, Gastronomi Eleştirmenleri ve gece 03:00\'e kadar +%35 bahşiş prestiji!' },
-    { tier: 5, name: 'Dogaland Zincir Restoran İmparatorluğu', cost: 750000, tables: 10, dailyRent: 6500, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: 'İmparatorluk zirvesi! Tüm Türkiye şubeleri açılır ve marka değerin katlanır.' },
+    { tier: 1, name: 'Dogaland Mahalle Kahvaltıcısı & Kafe', cost: 0, tables: 3, dailyRent: 240, passiveIncome: 0, tipBonus: 0, hasOven: false, hasOnline: false, hasBar: false, closeHour: 20, desc: 'Sıcak ahşap zeminli butik kafe! 3 masa, Tost Makinesi, Bakır Ocak ve Kahve Barı. Mesai: 08:00–20:00.' },
+    { tier: 2, name: 'Dogaland Taş Fırın & Express', cost: 12000, tables: 5, dailyRent: 520, passiveIncome: 0, tipBonus: 0.05, hasOven: true, hasOnline: true, hasBar: false, closeHour: 22, desc: 'Taş Fırın, 5 masa (4 sandalyeli), Online Paket, Çiftler (2 kişi) + ❤️ Yönetim → Aile sekmesinde Gülsemin Hanım & Nurten Hanım ücretsiz açılabilir!' },
+    { tier: 3, name: 'Dogaland Bistro & Gece Kokteyl Barı', cost: 34000, tables: 8, dailyRent: 980, passiveIncome: 450, tipBonus: 0.10, hasOven: true, hasOnline: true, hasBar: true, closeHour: 26, desc: 'Neon Kokteyl Barı + 2 Bar Taburesi, 3–4 kişilik gruplar, Kasa Görevlisi & gece 02:00 mesaisi! (+₺450/gün rezervasyon)' },
+    { tier: 4, name: 'Dogaland Bahçe & Pastane Terası', cost: 68000, tables: 10, dailyRent: 1450, passiveIncome: 1100, tipBonus: 0.16, hasOven: true, hasOnline: true, hasBar: true, closeHour: 26, desc: '10 oturma alanı, ☕ İçecekçi / Barista açılır! Bahçe terası ve +₺1.100/gün pastane paket geliri + +%16 bahşiş.' },
+    { tier: 5, name: 'Dogaland Canlı Caz & Lounge', cost: 115000, tables: 11, dailyRent: 2100, passiveIncome: 2200, tipBonus: 0.22, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: '🎷 Canlı Müzik Sahnesi + 3. Bar Taburesi (11 yer)! VIP oranı artar, +₺2.200/gün lounge rezervasyon geliri.' },
+    { tier: 6, name: 'Dogaland Gurme Mutfak & Şef Masası', cost: 175000, tables: 12, dailyRent: 2900, passiveIncome: 3600, tipBonus: 0.28, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: '👨‍🍳 Yardımcı Aşçı (Sous-Chef) açılır + 4. Bar Taburesi (12 yer)! +₺3.600/gün şef masası tadım geliri.' },
+    { tier: 7, name: 'Dogaland Kış Bahçesi & Şömine Lounge', cost: 255000, tables: 13, dailyRent: 3800, passiveIncome: 5500, tipBonus: 0.34, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: '🔥 Şömineli Kış Bahçesi + VIP Masa (13 yer)! Müşteri sabrı +%25, +₺5.500/gün özel kış bahçesi organizasyonu.' },
+    { tier: 8, name: 'Dogaland Grand Brasserie & Gala', cost: 360000, tables: 14, dailyRent: 4900, passiveIncome: 8200, tipBonus: 0.42, hasOven: true, hasOnline: true, hasBar: true, closeHour: 28, desc: '👑 VIP Şef Garson açılır + 14 oturma alanı! Gece 04:00 gala mesaisi & +₺8.200/gün kurumsal catering geliri.' },
+    { tier: 9, name: 'Dogaland Michelin Yıldızlı Restoran', cost: 490000, tables: 14, dailyRent: 6200, passiveIncome: 12000, tipBonus: 0.52, hasOven: true, hasOnline: true, hasBar: true, closeHour: 28, desc: '⭐ Altın Michelin Yıldızı prestiji! Eleştirmen & VIP ödülleri katlanır, +₺12.000/gün özel davet geliri.' },
+    { tier: 10, name: 'Dogaland İmparatorluğu • Fatih & Doğa Flagship', cost: 680000, tables: 14, dailyRent: 7800, passiveIncome: 18500, tipBonus: 0.65, hasOven: true, hasOnline: true, hasBar: true, closeHour: 28, desc: '👑 Zirve! Altın Yılbaşı Galası tasarımı, tüm dünya şubeleri & +₺18.500/gün marka lisansı geliri!' },
   ];
 
   const UPGRADES = [
-    { id: 'fast_knife', tab: 'equipment', name: 'Şam Çeliği Şef Bıçağı', emoji: '🔪', cost: 2400, desc: 'Doğrama & hamur açma hamle sayısı %40 azalır.' },
-    { id: 'pro_toaster', tab: 'equipment', name: 'Döküm Granit Tost Makinesi', emoji: '🥪', cost: 3200, desc: 'Tost ekmeği, sucuk ve pastırma %35 daha hızlı ve güvenli kızarır.' },
-    { id: 'turbo_stove', tab: 'equipment', name: 'Bakır Profesyonel Ocak', emoji: '🔥', cost: 6200, desc: 'Ocak pişirme hızı %35 artar, yeşil kalite bölgesi genişler.' },
-    { id: 'pro_espresso', tab: 'equipment', name: 'İtalyan Pirinç Espresso Makinesi', emoji: '☕', cost: 4800, desc: 'Kahve köpük bölgesi genişler, kalite puanı +%10 artar.' },
-    { id: 'stone_oven_pro', tab: 'equipment', name: 'Turbo Odun Taş Fırını', emoji: '🧱', cost: 14500, requiresTier: 2, desc: 'Fırın yemekleri %35 daha hızlı ve çıtır pişer.' },
-    { id: 'bar_fridge_upgrade', tab: 'equipment', name: 'Bar İçecek Dolabı & Soğutucu', emoji: '🧊', cost: 18000, requiresTier: 3, desc: 'ZORUNLU BAR EKİPMANI! Alkollü içkiler + alkolsüz mikserler için cam kapaklı LED soğutucuyu açar.' },
-    { id: 'speed_shaker', tab: 'equipment', name: 'Kristal Miksoloji Shaker Seti', emoji: '🍸', cost: 22000, requiresTier: 3, desc: 'Kokteyl & mocktail çalkalama yarıya iner, bar bahşişi +%20 artar.' },
-    { id: 'speed_shoes', tab: 'equipment', name: 'Ortopedik Şef Ayakkabısı', emoji: '👟', cost: 3800, desc: 'Fatih ve Doğa %22 daha hızlı yürür.' },
-    { id: 'cozy_decor', tab: 'staff', name: 'Sıcak Avize & Zeytin Ağaçları', emoji: '🪴', cost: 5500, desc: 'Müşteri sabrı +%20 artar, kalite bahşişi +%15 yükselir.' },
-    { id: 'acoustic_music', tab: 'staff', name: 'Plak Çalar & Gece DJ Kabini', emoji: '🎵', cost: 16000, desc: 'Müşteri akışı hızlanır, gece barında VIP & Eleştirmen şansı +%14 artar.' },
-    { id: 'busboy_staff', tab: 'staff', name: 'Temizlik Görevlisi (₺220/gün)', emoji: '🧹', cost: 5500, dailyWage: 220, requiresTier: 2, desc: 'Kirli masalara koşup tabakları lavaboda yıkar, yere dökülen içecekleri paspaslar!' },
-    { id: 'waiter_staff', tab: 'staff', name: 'Salon Garsonu (₺280/gün)', emoji: '🧾', cost: 8500, dailyWage: 280, requiresTier: 2, desc: 'Müşterilere menü verip sipariş alır ve ortak tezgahtaki hazır yemekleri servis eder!' },
-    { id: 'cashier_staff', tab: 'staff', name: 'Kasa & Karşılama Görevlisi (₺340/gün)', emoji: '💼', cost: 12000, dailyWage: 340, requiresTier: 3, desc: 'Kasada durur; kapıdaki misafir ve grupları masalara oturtur, hesapları tahsil eder!' },
-    { id: 'marketing_campaign', tab: 'staff', name: 'Gastronomi & Sosyal Medya Reklamı', emoji: '📣', cost: 42000, desc: 'Salon, gece barı ve online sipariş yoğunluğu kalıcı artar.' },
+    { id: 'fast_knife', tab: 'equipment', name: 'Şam Çeliği Şef Bıçağı', emoji: '🔪', cost: 2200, desc: 'Doğrama & hamur açma hamle sayısı %40 azalır.' },
+    { id: 'pro_toaster', tab: 'equipment', name: 'Döküm Granit Tost Makinesi', emoji: '🥪', cost: 3000, desc: 'Tost ekmeği, sucuk ve pastırma %35 daha hızlı ve güvenli kızarır.' },
+    { id: 'turbo_stove', tab: 'equipment', name: 'Bakır Profesyonel Ocak', emoji: '🔥', cost: 5800, desc: 'Ocak pişirme hızı %35 artar, yeşil kalite bölgesi genişler.' },
+    { id: 'pro_espresso', tab: 'equipment', name: 'İtalyan Pirinç Espresso Makinesi', emoji: '☕', cost: 4400, desc: 'Kahve köpük bölgesi genişler, kalite puanı +%10 artar.' },
+    { id: 'stone_oven_pro', tab: 'equipment', name: 'Turbo Odun Taş Fırını', emoji: '🧱', cost: 12500, requiresTier: 2, desc: 'Fırın yemekleri %35 daha hızlı ve çıtır pişer.' },
+    { id: 'bar_fridge_upgrade', tab: 'equipment', name: 'Bar İçecek Dolabı & Soğutucu', emoji: '🧊', cost: 15000, requiresTier: 3, desc: 'ZORUNLU BAR EKİPMANI! Alkollü içkiler + alkolsüz mikserler için cam kapaklı LED soğutucuyu açar.' },
+    { id: 'speed_shaker', tab: 'equipment', name: 'Kristal Miksoloji Shaker Seti', emoji: '🍸', cost: 19000, requiresTier: 3, desc: 'Kokteyl & mocktail çalkalama yarıya iner, bar bahşişi +%20 artar.' },
+    { id: 'speed_shoes', tab: 'equipment', name: 'Ortopedik Şef Ayakkabısı', emoji: '👟', cost: 3500, desc: 'Fatih ve Doğa %22 daha hızlı yürür.' },
+    { id: 'cozy_decor', tab: 'staff', name: 'Sıcak Avize & Yılbaşı Dekoru', emoji: '🎄', cost: 5000, desc: 'Müşteri sabrı +%20 artar, kalite bahşişi +%15 yükselir.' },
+    { id: 'acoustic_music', tab: 'staff', name: 'Plak Çalar & Gece DJ Kabini', emoji: '🎵', cost: 14000, desc: 'Müşteri akışı hızlanır, gece barında VIP & Eleştirmen şansı +%14 artar.' },
+    { id: 'busboy_staff', tab: 'staff', name: 'Temizlik Görevlisi (₺180/gün)', emoji: '🧹', cost: 4500, dailyWage: 180, requiresTier: 2, desc: 'Kirli masalara koşup tabakları lavaboda yıkar, yere dökülen içecekleri paspaslar!' },
+    { id: 'waiter_staff', tab: 'staff', name: 'Salon Garsonu (₺240/gün)', emoji: '🧾', cost: 7000, dailyWage: 240, requiresTier: 2, desc: 'Müşterilere menü verip sipariş alır ve ortak tezgahtaki hazır yemekleri servis eder!' },
+    { id: 'cashier_staff', tab: 'staff', name: 'Kasa & Karşılama Görevlisi (₺290/gün)', emoji: '💼', cost: 10500, dailyWage: 290, requiresTier: 3, desc: 'Kasada durur; kapıdaki misafir ve grupları masalara oturtur, hesapları tahsil eder!' },
+    { id: 'barista_staff', tab: 'staff', name: 'İçecekçi • Barista & Barmen (₺360/gün)', emoji: '☕', cost: 14500, dailyWage: 360, requiresTier: 4, desc: 'Sipariş edilen çay, kahve, ayran, kola ve kokteylleri otomatik hazırlayıp ortak tezgaha bırakır!' },
+    { id: 'chef_staff', tab: 'staff', name: 'Yardımcı Aşçı • Sous-Chef (₺480/gün)', emoji: '👨‍🍳', cost: 24000, dailyWage: 480, requiresTier: 6, desc: 'Ocak ve Fırın arasında çalışıp bekleyen yemek ve tatlıları otomatik pişirip ortak tezgaha çıkarır!' },
+    { id: 'vip_host_staff', tab: 'staff', name: 'VIP Şef Garson • Sommelier (₺620/gün)', emoji: '👑', cost: 38000, dailyWage: 620, requiresTier: 8, desc: 'İkinci garson gibi servis yapar, VIP & Eleştirmen masalarından +%25 ekstra bahşiş kazandırır!' },
+    { id: 'marketing_campaign', tab: 'staff', name: 'Gastronomi & Sosyal Medya Reklamı', emoji: '📣', cost: 32000, desc: 'Salon, gece barı ve online sipariş yoğunluğu kalıcı artar.' },
+    { id: 'mom_gulsemin_help', tab: 'family', name: 'Gülsemin Hanım', emoji: '💐', cost: 0, dailyWage: 0, requiresTier: 2, desc: 'Seviye 2\'de ücretsiz açılır! Buzdolabından malzemeleri alıp doğrama tahtasında hazırlayarak mutfağa destek olur. ❤️' },
+    { id: 'mom_nurten_help', tab: 'family', name: 'Nurten Hanım', emoji: '🌸', cost: 0, dailyWage: 0, requiresTier: 2, desc: 'Seviye 2\'de ücretsiz açılır! Buzdolabı tarafında malzemeleri doğrayıp ortak tezgaha hazırlar, mutfağa destek olur. ❤️' },
   ];
 
   const BRANCHES = [
-    { id: 'branch_kadikoy', name: 'Dogaland Kadıköy (İstanbul)', emoji: '🌉', cost: 180000, dailyIncome: 4800, requiresTier: 4, desc: 'Moda sahilinde ikinci şube! Günlük net +₺4.800.' },
-    { id: 'branch_alsancak', name: 'Dogaland Alsancak (İzmir)', emoji: '🌴', cost: 260000, dailyIncome: 7400, requiresTier: 4, desc: 'Kordon boyunda kahvaltı & kokteyl bistrosu. Günlük net +₺7.400.' },
-    { id: 'branch_antalya', name: 'Dogaland Kaleiçi (Antalya)', emoji: '☀️', cost: 390000, dailyIncome: 11500, requiresTier: 5, desc: 'Turistik butik restoran & gece barı. Günlük net +₺11.500.' },
-    { id: 'branch_ankara', name: 'Dogaland Tunalı (Ankara)', emoji: '🏛️', cost: 520000, dailyIncome: 16200, requiresTier: 5, desc: 'Fine-dining şubesi. Günlük net +₺16.200.' },
-    { id: 'branch_bodrum', name: 'Dogaland Marina Lounge (Bodrum)', emoji: '⛵', cost: 850000, dailyIncome: 28000, requiresTier: 5, desc: 'İmparatorluğun tacı! Günlük net +₺28.000.' },
+    { id: 'branch_kadikoy', name: 'Dogaland Kadıköy (İstanbul)', emoji: '🌉', cost: 95000, dailyIncome: 3800, requiresTier: 4, desc: 'Moda sahilinde ikinci şube! Günlük net +₺3.800.' },
+    { id: 'branch_alsancak', name: 'Dogaland Alsancak (İzmir)', emoji: '🌴', cost: 155000, dailyIncome: 6200, requiresTier: 5, desc: 'Kordon boyunda kahvaltı & kokteyl bistrosu. Günlük net +₺6.200.' },
+    { id: 'branch_antalya', name: 'Dogaland Kaleiçi (Antalya)', emoji: '☀️', cost: 230000, dailyIncome: 9500, requiresTier: 6, desc: 'Turistik butik restoran & gece barı. Günlük net +₺9.500.' },
+    { id: 'branch_ankara', name: 'Dogaland Tunalı (Ankara)', emoji: '🏛️', cost: 320000, dailyIncome: 13800, requiresTier: 7, desc: 'Fine-dining şubesi. Günlük net +₺13.800.' },
+    { id: 'branch_bodrum', name: 'Dogaland Marina Lounge (Bodrum)', emoji: '⛵', cost: 450000, dailyIncome: 20500, requiresTier: 8, desc: "Ege'nin incisi lüks marina şubesi! Günlük net +₺20.500." },
+    { id: 'branch_bebek', name: 'Dogaland Boğaz Teras (Bebek)', emoji: '🛥️', cost: 620000, dailyIncome: 29000, requiresTier: 9, desc: 'Boğaza nazır Michelin prestijli teras! Günlük net +₺29.000.' },
+    { id: 'branch_paris', name: 'Dogaland Champs-Élysées (Paris)', emoji: '🗼', cost: 900000, dailyIncome: 45000, requiresTier: 10, desc: 'İmparatorluğun uluslararası tacı! Günlük net +₺45.000.' },
   ];
 
   // 1020x620 Sahne İstasyon Koordinatları
@@ -489,18 +501,22 @@ window.DOGALAND_DATA = (() => {
     { id: 'pack', type: 'pack', name: 'Online Paketleme', x: 594, y: 160, w: 118, h: 54, requiresTier: 2 },
   ];
 
-  // 8 Salon Masası + 2 Bar Taburesi (Tier 3+)
+  // 9 Salon Masası + 5 Bar Taburesi (Lv.1 -> Lv.10 genişleyen kapasite!)
   const TABLE_LAYOUT = [
     { id: 1, x: 90, y: 292, minTier: 1 },
     { id: 2, x: 288, y: 292, minTier: 1 },
     { id: 3, x: 488, y: 292, minTier: 1 },
     { id: 4, x: 690, y: 292, minTier: 2 },
     { id: 5, x: 874, y: 292, minTier: 2 },
-    { id: 6, x: 140, y: 454, minTier: 3 },
-    { id: 7, x: 344, y: 454, minTier: 4 },
-    { id: 8, x: 650, y: 454, minTier: 4 },
+    { id: 6, x: 120, y: 454, minTier: 3 },
+    { id: 7, x: 296, y: 454, minTier: 4 },
+    { id: 8, x: 656, y: 454, minTier: 4 },
     { id: 9, x: 785, y: 172, minTier: 3, isBarSeat: true },
     { id: 10, x: 905, y: 172, minTier: 3, isBarSeat: true },
+    { id: 11, x: 725, y: 172, minTier: 5, isBarSeat: true },
+    { id: 12, x: 845, y: 172, minTier: 6, isBarSeat: true },
+    { id: 13, x: 830, y: 438, minTier: 7 },
+    { id: 14, x: 964, y: 172, minTier: 8, isBarSeat: true },
   ];
 
   const CUSTOMER_APPEARANCES = [
