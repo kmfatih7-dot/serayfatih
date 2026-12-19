@@ -802,15 +802,30 @@
           <strong>💾 Kayıt Yönetimi</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
             <button id="s-save" class="btn btn-sm btn-success">💾 Şimdi Kaydet</button>
+            <button id="s-load-cloud" class="btn btn-sm btn-primary">☁️ Buluttan Yükle</button>
             <button id="s-exp" class="btn btn-sm btn-dark">📋 JSON Kopyala</button>
             <button id="s-imp" class="btn btn-sm btn-outline">📥 JSON Yükle</button>
-            <button id="s-cloud" class="btn btn-sm btn-accent">☁️ Bulut Kayıt ${(CLOUD && CLOUD.isEnabled()) ? "(Aktif ✓)" : "Bağla"}</button>
+            <button id="s-cloud" class="btn btn-sm btn-accent">☁️ Bulut Ayarı ${(CLOUD && CLOUD.isEnabled()) ? "(Aktif ✓)" : "Bağla"}</button>
             <button id="s-del" class="btn btn-sm btn-danger-ghost">🗑️ Bu Odayı Sıfırla</button>
           </div>
         </div>
       </div>`;
     b.querySelector('#s-copy')?.addEventListener('click', () => { navigator.clipboard?.writeText(url); showToast('Link kopyalandı!', 'success'); });
-    b.querySelector('#s-save')?.addEventListener('click', () => { ENGINE.saveGame(true, true); showToast('Kaydedildi! 💾', 'success'); });
+    b.querySelector('#s-save')?.addEventListener('click', () => { ENGINE.saveGame(true, true); showToast('Anlık sahne buluta kaydedildi! 💾', 'success'); });
+    b.querySelector('#s-load-cloud')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      btn.textContent = '⏳ Yükleniyor...';
+      const res = await ENGINE.loadFromCloudNow();
+      btn.disabled = false;
+      btn.textContent = '☁️ Buluttan Yükle';
+      if (res && res.ok) {
+        showToast(`☁️ Buluttan yüklendi! Gün ${res.day} • ${DATA.formatTL(res.money)} (${res.customers} müşteri, ${res.passItems} tezgah ürünü)`, 'success');
+        document.getElementById('settings-modal').classList.add('hidden');
+      } else {
+        showToast(res?.reason || 'Buluttan yüklenemedi.', 'error');
+      }
+    });
     b.querySelector('#s-cloud')?.addEventListener('click', () => {
       const cur = CLOUD ? CLOUD.getUrl() : '';
       const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', cur);

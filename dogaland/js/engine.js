@@ -206,7 +206,12 @@ window.DOGALAND_ENGINE = (() => {
     if (!s) return false;
     return (s.day || 1) > 1 || (s.totalEarned || 0) > 0 || (s.venueTier || 1) > 1 ||
       (s.upgrades && s.upgrades.length > 0) || (s.branches && s.branches.length > 0) ||
-      (s.money !== 1500) || (s.reviews || 0) > 0 || (s.saveVersion || 0) > 0;
+      (s.money !== 1500) || (s.reviews || 0) > 0 || (s.saveVersion || 0) > 0 ||
+      !!s.isOpen || (s.clockMinutes || 480) > 481 ||
+      (Array.isArray(s.customers) && s.customers.length > 0) ||
+      (Array.isArray(s.passItems) && s.passItems.length > 0) ||
+      (Array.isArray(s.onlineOrders) && s.onlineOrders.length > 0) ||
+      !!(s.playersState && ((s.playersState.host && s.playersState.host.hand) || (s.playersState.guest && s.playersState.guest.hand)));
   }
 
   function writeLocalOnly(code, obj) {
@@ -227,17 +232,66 @@ window.DOGALAND_ENGINE = (() => {
     return false;
   }
 
+  function computeSaveSig(obj) {
+    const custSig = (obj.customers || []).map((c) => `${c.id}:${c.state}:${(c.served || []).length}:${(c.servedItems || []).length}`).join(',');
+    const passSig = (obj.passItems || []).map((it) => it.item || it.id || '').join(',');
+    const tblSig = (obj.tables || []).map((t) => `${t.status}:${t.customerId || ''}`).join(',');
+    const handSig = `${obj.playersState?.host?.hand || ''}|${obj.playersState?.guest?.hand || ''}`;
+    return `${obj.day}|${Math.floor((obj.clockMinutes || 480) / 2)}|${obj.isOpen ? 1 : 0}|${obj.dayEnded ? 1 : 0}|${obj.money}|${obj.totalEarned}|${obj.venueTier}|${obj.unlockedRecipes.length}|${obj.upgrades.length}|${obj.branches.length}|${custSig}|${passSig}|${tblSig}|${handSig}|${(obj.onlineOrders || []).length}|${(obj.spills || []).length}`;
+  }
+
   function buildSaveObject(bumpVersion = false) {
     if (bumpVersion && isLeader()) {
       state.saveVersion = (state.saveVersion || 0) + 1;
       state.savedAt = Date.now();
       localDirty = true;
     }
+    const cleanPlayer = (p) => p ? {
+      x: Math.round(p.x), y: Math.round(p.y), dir: p.dir || 0,
+      hand: p.hand || null, handQuality: p.handQuality || 90, handFrom: p.handFrom || null,
+      energy: Math.round(p.energy ?? 100),
+    } : null;
     return {
-      day: state.day, money: state.money, totalEarned: state.totalEarned,
-      rating: state.rating, reviews: state.reviews, venueTier: state.venueTier,
-      unlockedRecipes: state.unlockedRecipes, upgrades: state.upgrades, branches: state.branches,
+      day: state.day,
+      clockMinutes: Math.round((state.clockMinutes || 480) * 10) / 10,
+      isOpen: !!state.isOpen,
+      dayEnded: !!state.dayEnded,
+      money: state.money,
+      totalEarned: state.totalEarned,
+      rating: state.rating,
+      reviews: state.reviews,
+      venueTier: state.venueTier,
+      unlockedRecipes: [...state.unlockedRecipes],
+      upgrades: [...state.upgrades],
+      branches: [...state.branches],
       dailySpecial: state.dailySpecial,
+      combo: state.combo || 0,
+      activeEvent: state.activeEvent ? { ...state.activeEvent } : null,
+      dailyStats: state.dailyStats ? { ...state.dailyStats } : freshDailyStats(),
+      passItems: (state.passItems || []).map((it) => ({ ...it })),
+      tables: (state.tables || []).map((t) => ({ ...t })),
+      customers: (state.customers || []).map((c) => ({
+        ...c,
+        x: Math.round(c.x), y: Math.round(c.y),
+        orders: Array.isArray(c.orders) ? [...c.orders] : [],
+        served: Array.isArray(c.served) ? [...c.served] : [],
+        servedItems: Array.isArray(c.servedItems) ? c.servedItems.map((si) => ({ ...si })) : [],
+        companions: Array.isArray(c.companions) ? c.companions.map((cp) => ({ ...cp })) : [],
+      })),
+      onlineOrders: (state.onlineOrders || []).map((o) => ({ ...o, items: Array.isArray(o.items) ? [...o.items] : [] })),
+      spills: (state.spills || []).map((sp) => ({ ...sp })),
+      staffNpcs: (state.staffNpcs || []).map((n) => ({
+        id: n.id, kind: n.kind, name: n.name,
+        x: Math.round(n.x), y: Math.round(n.y), homeX: n.homeX, homeY: n.homeY,
+        dir: n.dir || 1, hand: n.hand || null, state: n.state || 'idle',
+        targetId: n.targetId || null, targetX: n.targetX || n.homeX, targetY: n.targetY || n.homeY,
+        timer: n.timer || 1.5,
+      })),
+      playersState: {
+        host: cleanPlayer(state.players?.host),
+        guest: cleanPlayer(state.players?.guest),
+      },
+      nextId,
       saveVersion: state.saveVersion || 0,
       savedAt: state.savedAt || 0,
     };
@@ -246,12 +300,13 @@ window.DOGALAND_ENGINE = (() => {
   function saveGame(bumpVersion = true, immediateCloud = false, keepalive = false) {
     if (!activeRoomCode) return;
     try {
-      const obj = buildSaveObject(bumpVersion);
-      const isEmptyFresh = !hasMeaningfulProgress(obj) && !localDirty;
-      const sig = `${obj.day}|${obj.money}|${obj.totalEarned}|${obj.venueTier}|${obj.unlockedRecipes.length}|${obj.upgrades.length}|${obj.branches.length}|${obj.saveVersion}`;
+      const preview = buildSaveObject(false);
+      const sig = computeSaveSig(preview);
       if (sig === lastSavedSig && !immediateCloud && !keepalive) return;
-      lastSavedSig = sig;
+      const isEmptyFresh = !hasMeaningfulProgress(preview) && !localDirty;
       if (isEmptyFresh && !immediateCloud) return;
+      const obj = bumpVersion ? buildSaveObject(true) : preview;
+      lastSavedSig = sig;
       localStorage.setItem(getRoomSaveKey(activeRoomCode), JSON.stringify(obj));
       const canPushCloud = CLOUD?.isEnabled() && (cloudFetchDone || localDirty || immediateCloud) && (isLeader() || bumpVersion);
       if (canPushCloud && !isEmptyFresh) {
@@ -266,6 +321,9 @@ window.DOGALAND_ENGINE = (() => {
     const prevGuestAct = state.players?.guest?.active || false;
     state = createInitialState();
     state.day = s.day || 1;
+    state.clockMinutes = typeof s.clockMinutes === 'number' ? s.clockMinutes : 480;
+    state.isOpen = !!s.isOpen;
+    state.dayEnded = !!s.dayEnded;
     state.money = s.money;
     state.totalEarned = s.totalEarned || 0;
     state.rating = s.rating || 4.3;
@@ -274,15 +332,111 @@ window.DOGALAND_ENGINE = (() => {
     if (Array.isArray(s.unlockedRecipes) && s.unlockedRecipes.length) {
       state.unlockedRecipes = s.unlockedRecipes.filter((id) => DATA.getRecipe(id));
     }
-    state.upgrades = Array.isArray(s.upgrades) ? s.upgrades : [];
-    state.branches = Array.isArray(s.branches) ? s.branches : [];
+    state.upgrades = Array.isArray(s.upgrades) ? [...s.upgrades] : [];
+    state.branches = Array.isArray(s.branches) ? [...s.branches] : [];
     state.dailySpecial = (s.dailySpecial && DATA.getRecipe(s.dailySpecial)) ? s.dailySpecial : pickDailySpecial(state.unlockedRecipes);
+    state.combo = s.combo || 0;
+    state.activeEvent = s.activeEvent ? { ...s.activeEvent } : null;
+    state.dailyStats = s.dailyStats ? { ...freshDailyStats(), ...s.dailyStats } : freshDailyStats();
+    state.passItems = Array.isArray(s.passItems) ? s.passItems.map((it) => ({ ...it })) : [];
+
+    // Restore tables while preserving full DATA.TABLE_LAYOUT length
+    if (Array.isArray(s.tables) && s.tables.length) {
+      const byId = new Map(s.tables.map((t) => [t.id, t]));
+      state.tables = DATA.TABLE_LAYOUT.map((lt) => {
+        const savedT = byId.get(lt.id);
+        return savedT ? { id: lt.id, status: savedT.status || 'empty', customerId: savedT.customerId || null } : { id: lt.id, status: 'empty', customerId: null };
+      });
+    }
+
+    // Restore live customers (normalize Firebase-stripped empty arrays!)
+    state.customers = Array.isArray(s.customers) ? s.customers.map((c) => ({
+      ...c,
+      orders: Array.isArray(c.orders) ? [...c.orders] : [],
+      served: Array.isArray(c.served) ? [...c.served] : [],
+      servedItems: Array.isArray(c.servedItems) ? c.servedItems.map((si) => ({ ...si })) : [],
+      companions: Array.isArray(c.companions) ? c.companions.map((cp) => ({ ...cp })) : [],
+      _authX: c.x, _authY: c.y,
+    })) : [];
+
+    state.onlineOrders = Array.isArray(s.onlineOrders) ? s.onlineOrders.map((o) => ({
+      ...o,
+      items: Array.isArray(o.items) ? [...o.items] : [],
+    })) : [];
+    state.spills = Array.isArray(s.spills) ? s.spills.map((sp) => ({ ...sp })) : [];
+
+    if (Array.isArray(s.staffNpcs) && s.staffNpcs.length) {
+      state.staffNpcs = s.staffNpcs.map((n) => ({
+        ...n,
+        walking: false,
+        bubble: null,
+        _authX: n.x, _authY: n.y,
+      }));
+    }
+
+    if (s.playersState) {
+      for (const role of ['host', 'guest']) {
+        const sp = s.playersState[role];
+        if (sp && state.players[role]) {
+          state.players[role].x = typeof sp.x === 'number' ? sp.x : state.players[role].x;
+          state.players[role].y = typeof sp.y === 'number' ? sp.y : state.players[role].y;
+          state.players[role].dir = sp.dir || 0;
+          state.players[role].hand = sp.hand || null;
+          state.players[role].handQuality = sp.handQuality || 90;
+          state.players[role].handFrom = sp.handFrom || null;
+          state.players[role].energy = typeof sp.energy === 'number' ? sp.energy : 100;
+        }
+      }
+    }
+
+    // Ensure nextId never collides with restored customer/order/spill IDs
+    let maxNum = typeof s.nextId === 'number' ? s.nextId : 1;
+    for (const arr of [state.customers, state.onlineOrders, state.spills]) {
+      for (const item of arr) {
+        const m = String(item.id || '').match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10) + 1);
+      }
+    }
+    nextId = Math.max(nextId, maxNum);
+
     state.saveVersion = s.saveVersion || 1;
     state.savedAt = s.savedAt || Date.now();
     state.players.host.active = prevHostAct;
     state.players.guest.active = prevGuestAct;
-    addLog(`💾 Oda ${activeRoomCode} yüklendi: Gün ${state.day} • ${DATA.formatTL(state.money)}`);
+    const liveNote = state.customers.length || state.passItems.length
+      ? ` • ${state.customers.length} müşteri, ${state.passItems.length} tezgah ürünü`
+      : '';
+    addLog(`💾 Oda ${activeRoomCode} yüklendi: Gün ${state.day} • ${DATA.formatTL(state.money)}${liveNote}`);
     return true;
+  }
+
+  async function loadFromCloudNow() {
+    if (!CLOUD?.isEnabled() || !activeRoomCode) {
+      return { ok: false, reason: 'Bulut bağlantısı aktif değil.' };
+    }
+    const cloudSave = await CLOUD.fetchRoom(activeRoomCode);
+    if (!cloudSave) {
+      return { ok: false, reason: `Oda ${activeRoomCode} için bulutta kayıt bulunamadı.` };
+    }
+    applySaveObject(cloudSave);
+    ensureStaffNpcs();
+    state.players[localRole].active = true;
+    if (NET.isConnected()) state.players[partnerRole()].active = true;
+    writeLocalOnly(activeRoomCode, buildSaveObject(false));
+    lastSavedSig = computeSaveSig(buildSaveObject(false));
+    if (isLeader()) {
+      broadcastStateNow(true);
+    } else if (NET.isConnected()) {
+      NET.sendAction({ type: 'apply_cloud_save', _actor: localRole, cloudSave });
+    }
+    hudDirty = true;
+    return {
+      ok: true,
+      day: state.day,
+      money: state.money,
+      customers: state.customers.length,
+      passItems: state.passItems.length,
+    };
   }
 
   function loadGame(code) {
@@ -343,12 +497,13 @@ window.DOGALAND_ENGINE = (() => {
         const curObj = buildSaveObject(false);
         const curEmpty = !hasMeaningfulProgress(curObj);
         const cloudHasProgress = hasMeaningfulProgress(cloudSave);
-        if (state.customers.length === 0 && ((curEmpty && cloudHasProgress) || isNewerSave(cloudSave, curObj))) {
+        if ((curEmpty && cloudHasProgress) || isNewerSave(cloudSave, curObj)) {
           applySaveObject(cloudSave);
           ensureStaffNpcs();
           state.players[localRole].active = true;
           if (NET.isConnected()) state.players[partnerRole()].active = true;
           writeLocalOnly(activeRoomCode, buildSaveObject(false));
+          lastSavedSig = computeSaveSig(buildSaveObject(false));
           broadcastStateNow(true);
           notify(`☁️ Oda ${activeRoomCode} bulut kaydı eşitlendi! (Gün ${state.day} • ${DATA.formatTL(state.money)})`, 'success');
           hudDirty = true;
@@ -367,10 +522,11 @@ window.DOGALAND_ENGINE = (() => {
       window.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') keys[e.code] = true; });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; });
       window.addEventListener('blur', () => { keys = {}; walkTarget = null; });
-      window.addEventListener('pagehide', () => saveGame(false, true, true));
+      window.addEventListener('beforeunload', () => saveGame(true, true, true));
+      window.addEventListener('pagehide', () => saveGame(true, true, true));
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
-          saveGame(false, true, true);
+          saveGame(true, true, true);
         } else {
           lastFrame = performance.now();
           if (isLeader() && NET.isConnected()) broadcastStateNow(false, true);
@@ -599,9 +755,9 @@ window.DOGALAND_ENGINE = (() => {
     computeNearestTarget();
 
     saveAccum += dt;
-    if (saveAccum >= 5.0) {
+    if (saveAccum >= 3.5) {
       saveAccum = 0;
-      saveGame(false);
+      saveGame(true, false);
     }
     if (isLeader()) {
       updateSimulation(dt);
@@ -1588,6 +1744,7 @@ window.DOGALAND_ENGINE = (() => {
         const curObj = buildSaveObject(false);
         if (isNewerSave(action.localSave, curObj)) {
           applySaveObject(action.localSave);
+          ensureStaffNpcs();
           state.players[localRole].active = true;
           state.players[partnerRole()].active = true;
           saveGame(false);
@@ -1598,6 +1755,20 @@ window.DOGALAND_ENGINE = (() => {
       broadcastStateNow(true);
       const me = getLocalPlayer();
       NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
+      return;
+    }
+
+    if (action.type === 'apply_cloud_save' && action.cloudSave) {
+      applySaveObject(action.cloudSave);
+      ensureStaffNpcs();
+      state.players[localRole].active = true;
+      if (NET.isConnected()) state.players[partnerRole()].active = true;
+      writeLocalOnly(activeRoomCode, buildSaveObject(false));
+      lastSavedSig = computeSaveSig(buildSaveObject(false));
+      lastSentLogVersion = 0;
+      broadcastStateNow(true);
+      emitToast(`☁️ Bulut kaydı iki cihaza da yüklendi! (Gün ${state.day} • ${DATA.formatTL(state.money)})`, 'success');
+      hudDirty = true;
       return;
     }
 
@@ -2030,6 +2201,6 @@ window.DOGALAND_ENGINE = (() => {
   return {
     init, getState: () => state, getLocalRole: () => localRole, getLocalPlayer, getNearestTarget: () => nearestTarget,
     getTierData, getDailyFixedCost, getBranchDailyIncome, getConsumeInfo, dispatchAction, sendEmote, setLocalActivity, toggleSyncedMusic, setWalkTarget, clearWalkTarget, notify,
-    getSaveSummary, saveGame, resetSave, syncRoomSaveFromCloud, exportSaveJSON, importSaveJSON, hasLegacySave, migrateLegacyToRoom, getActiveRoomCode: () => activeRoomCode,
+    getSaveSummary, saveGame, loadFromCloudNow, resetSave, syncRoomSaveFromCloud, exportSaveJSON, importSaveJSON, hasLegacySave, migrateLegacyToRoom, getActiveRoomCode: () => activeRoomCode,
   };
 })();
