@@ -363,11 +363,17 @@ window.DOGALAND_RENDERER = (() => {
     // 5. Waiting & Seated Customers
     drawCustomers(state, timeSec);
 
+    // 5b. Living Human Staff & Mothers (Gülsemin Hn. & Nurten Hn.)
+    drawStaffNpcs(state, timeSec);
+
     // 6. Courier Scooter
     drawCourier(state, timeSec);
 
     // 7. Players (Fatih & Doğa) sorted by Y
-    const playersToDraw = [{ role: 'host', p: state.players.host }];
+    const playersToDraw = [];
+    if (state.players.host.active || localRole === 'host') {
+      playersToDraw.push({ role: 'host', p: state.players.host });
+    }
     if (state.players.guest.active || localRole === 'guest') {
       playersToDraw.push({ role: 'guest', p: state.players.guest });
     }
@@ -625,10 +631,14 @@ window.DOGALAND_RENDERER = (() => {
 
       const x = layout.x, y = layout.y, w = 104, h = 76;
 
-      // Wooden Chairs
+      // Wooden Chairs (2 chairs at Lv.1, 4 chairs at Lv.2+ for couples & groups!)
       ctx.fillStyle = '#4a2e1b';
       rrect(x - 16, y + 20, 18, 34, 6); ctx.fill();
       rrect(x + w - 2, y + 20, 18, 34, 6); ctx.fill();
+      if (state.venueTier >= 2) {
+        rrect(x + 34, y - 14, 36, 16, 6); ctx.fill();
+        rrect(x + 34, y + h - 2, 36, 16, 6); ctx.fill();
+      }
 
       // Drop Shadow
       rrect(x + 2, y + 8, w, h, 16);
@@ -661,16 +671,18 @@ window.DOGALAND_RENDERER = (() => {
       ctx.textAlign = 'center';
       ctx.fillText(`M${layout.id}`, x + 21, y + 17);
 
-      // Served Dishes Rendered Directly on the Table!
+      // Served Dishes Rendered Directly on the Table (supports 1-4 guests!)
       if (cust && cust.orderItems) {
         const served = cust.orderItems.filter((it) => it.served);
-        served.forEach((it, idx) => {
-          const px = x + 32 + idx * 40;
-          const py = y + 48;
+        const plateCoords = served.length <= 2
+          ? [[x + 30, y + 48], [x + 74, y + 48]]
+          : [[x + 28, y + 27], [x + 76, y + 27], [x + 28, y + 54], [x + 76, y + 54]];
+        served.slice(0, 4).forEach((it, idx) => {
+          const [px, py] = plateCoords[idx] || [x + 52, y + 48];
           ctx.fillStyle = '#fffaf2';
-          ctx.beginPath(); ctx.arc(px, py, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(px, py, 11.5, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.5; ctx.stroke();
-          ctx.font = '15px serif'; ctx.textAlign = 'center';
+          ctx.font = '14px serif'; ctx.textAlign = 'center';
           ctx.fillText(DATA.getRecipe(it.recipeId).emoji, px, py + 5);
         });
       }
@@ -687,39 +699,188 @@ window.DOGALAND_RENDERER = (() => {
     }
   }
 
+  function drawSingleCustomerBody(cx, cy, app, isVip, isCritic, bob) {
+    const x = cx, y = cy + bob;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + 18, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+    if (isCritic || isVip) {
+      ctx.save();
+      ctx.strokeStyle = isCritic ? '#38bdf8' : '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath(); ctx.ellipse(cx, cy + 18, 20, 9, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    rrect(x - 13, y - 4, 26, 20, 8);
+    ctx.fillStyle = isCritic ? '#1e293b' : app.outfit;
+    ctx.fill();
+    ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 1.8; ctx.stroke();
+
+    ctx.fillStyle = app.skin;
+    ctx.beginPath(); ctx.arc(x, y - 13, 12.5, 0, Math.PI * 2); ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = app.hair;
+    ctx.beginPath(); ctx.arc(x, y - 16, 12.5, Math.PI, 0); ctx.fill();
+
+    ctx.fillStyle = '#1f1612';
+    ctx.beginPath(); ctx.arc(x - 4, y - 12, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 4, y - 12, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawStaffNpcs(state, t) {
+    const npcs = state.staffNpcs || [];
+    for (const n of npcs) {
+      const bob = n.walking ? Math.sin(t * 14 + (n.x * 0.05)) * 2.8 : Math.sin(t * 3 + (n.homeX * 0.03)) * 0.8;
+      const x = n.x, y = n.y + bob;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.beginPath(); ctx.ellipse(n.x, n.y + 19, 16, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Determine style per staff role / mother
+      const isMomG = n.kind === 'mom_gulsemin';
+      const isMomN = n.kind === 'mom_nurten';
+      const isMom = isMomG || isMomN;
+
+      let outfit = '#0ea5e9', apron = '#f8fafc', skin = '#f6cfb2', hair = '#2d1e17', scarf = null, badge = '';
+      if (n.kind === 'cleaner') {
+        outfit = '#0284c7'; apron = '#e0f2fe'; skin = '#f3c6a5'; hair = '#3b2416'; badge = '🧹';
+      } else if (n.kind === 'waiter') {
+        outfit = '#1e293b'; apron = '#ffffff'; skin = '#f5cba7'; hair = '#1c1917'; badge = '🧾';
+      } else if (n.kind === 'cashier') {
+        outfit = '#6d28d9'; apron = '#ede9fe'; skin = '#f7d3b5'; hair = '#451a03'; badge = '💼';
+      } else if (isMomG) {
+        outfit = '#fdf2f8'; apron = '#db2777'; skin = '#f8d5ba'; hair = '#5c3a21'; scarf = '#f472b6'; badge = '💐';
+      } else if (isMomN) {
+        outfit = '#ecfdf5'; apron = '#d97706'; skin = '#f6cfb2'; hair = '#4a2e1b'; scarf = '#34d399'; badge = '🌸';
+      }
+
+      // Soft warm aura for Gülsemin Hn. & Nurten Hn.
+      if (isMom) {
+        ctx.save();
+        ctx.strokeStyle = isMomG ? '#f472b6' : '#34d399';
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath(); ctx.ellipse(n.x, n.y + 19, 21, 9, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // Torso
+      rrect(x - 13, y - 5, 26, 21, 8);
+      ctx.fillStyle = outfit; ctx.fill();
+      ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 1.8; ctx.stroke();
+
+      // Apron / Vest front
+      rrect(x - 8, y + 1, 16, 15, 4);
+      ctx.fillStyle = apron; ctx.fill();
+
+      // Head
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(x, y - 14, 12.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 1.8; ctx.stroke();
+
+      if (scarf) {
+        // Warm headscarf wrapping the top & sides
+        ctx.fillStyle = scarf;
+        ctx.beginPath();
+        ctx.arc(x, y - 15, 13.5, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.fill();
+        ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 1.5; ctx.stroke();
+        // Little scarf drape near neck
+        ctx.fillStyle = scarf;
+        rrect(x - 11, y - 5, 22, 6, 3); ctx.fill();
+      } else {
+        // Hair
+        ctx.fillStyle = hair;
+        ctx.beginPath(); ctx.arc(x, y - 17, 12.6, Math.PI, 0); ctx.fill();
+        if (n.kind === 'waiter') {
+          // Little red bowtie
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(x, y - 2, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Eyes & friendly smile
+      ctx.fillStyle = '#1f1612';
+      ctx.beginPath(); ctx.arc(x - 4, y - 13, 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 4, y - 13, 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(x, y - 9.5, 3.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+      // Carried item bubble on side (n.hand is a string itemId like 'dirty_plate', 'sliced_sucuk', or recipeId)
+      if (n.hand) {
+        const itemId = typeof n.hand === 'string' ? n.hand : (n.hand.item || n.hand.recipeId || n.hand.ingredientId || '');
+        const meta = itemId && DATA.getItemMeta ? DATA.getItemMeta(itemId) : null;
+        const emoji = itemId === 'dirty_plate' ? '🍽️' : (meta?.emoji || '🍽️');
+        ctx.fillStyle = 'rgba(255,250,242,0.96)';
+        ctx.beginPath(); ctx.arc(x + 17, y - 2, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.font = '13px serif'; ctx.textAlign = 'center';
+        ctx.fillText(emoji, x + 17, y + 3);
+      } else if (badge) {
+        ctx.font = '12px serif'; ctx.textAlign = 'center';
+        ctx.fillText(badge, x + 16, y + 2);
+      }
+
+      // Name pill below feet (cached width for locked 60fps on mobile)
+      const label = n.name || 'Personel';
+      ctx.font = '800 9.5px "Plus Jakarta Sans", sans-serif';
+      const lw = Math.max(46, label.length * 6.0 + 12);
+      rrect(x - lw / 2, y + 20, lw, 15, 7);
+      ctx.fillStyle = isMom ? 'rgba(131, 24, 67, 0.88)' : 'rgba(15, 23, 42, 0.84)';
+      ctx.fill();
+      ctx.fillStyle = isMom ? '#fce7f3' : '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y + 30.5);
+
+      // Warm floating status/speech bubble (when chopping / serving / cleaning / greeting)
+      const speech = n.bubble || (n.quoteTimer > 0 ? n.quote : '');
+      if (speech) {
+        ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+        const qw = Math.min(185, Math.max(66, speech.length * 6.1 + 18));
+        rrect(x - qw / 2, y - 50, qw, 20, 8);
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.96)'; ctx.fill();
+        ctx.strokeStyle = isMom ? '#ec4899' : '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#1f1612';
+        ctx.fillText(speech, x, y - 36.5);
+      }
+    }
+  }
+
   function drawCustomers(state, t) {
     for (const c of state.customers) {
       const bob = c.state === 'walking_in' ? Math.sin(t * 14) * 3 : 0;
       const x = c.x, y = c.y + bob;
 
-      ctx.fillStyle = 'rgba(0,0,0,0.34)';
-      ctx.beginPath(); ctx.ellipse(c.x, c.y + 18, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-      // VIP or Critic Aura
-      if (c.isCritic || c.isVip) {
-        ctx.save();
-        ctx.strokeStyle = c.isCritic ? '#38bdf8' : '#fbbf24';
-        ctx.lineWidth = 2;
-        ctx.globalAlpha = 0.65;
-        ctx.beginPath(); ctx.ellipse(c.x, c.y + 18, 20, 9, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
+      // Draw companions (couples & groups of 2-4!)
+      if (Array.isArray(c.companions) && c.companions.length > 0) {
+        const tblLayout = c.tableId ? DATA.TABLE_LAYOUT.find((tl) => tl.id === c.tableId) : null;
+        c.companions.forEach((compApp, idx) => {
+          let cx = c.x, cy = c.y;
+          if (tblLayout && !tblLayout.isBarSeat && c.state !== 'in_queue' && c.state !== 'walking_in') {
+            const seatOffsets = [
+              [tblLayout.x + 114, tblLayout.y + 38],
+              [tblLayout.x + 52, tblLayout.y - 8],
+              [tblLayout.x + 52, tblLayout.y + 82],
+            ];
+            const pos = seatOffsets[idx] || [tblLayout.x + 114, tblLayout.y + 38];
+            cx = pos[0]; cy = pos[1];
+          } else {
+            // Walking or waiting in queue behind/beside lead guest
+            const qOff = [[18, 10], [-18, 12], [0, 22]];
+            const [ox, oy] = qOff[idx] || [16, 10];
+            cx = c.x + ox; cy = c.y + oy;
+          }
+          const cBob = c.state === 'walking_in' ? Math.sin(t * 14 + idx + 1) * 3 : 0;
+          drawSingleCustomerBody(cx, cy, compApp, false, false, cBob);
+        });
       }
 
-      rrect(x - 13, y - 4, 26, 20, 8);
-      ctx.fillStyle = c.isCritic ? '#1e293b' : c.appearance.outfit;
-      ctx.fill();
-      ctx.strokeStyle = '#1f1612'; ctx.lineWidth = 1.8; ctx.stroke();
-
-      ctx.fillStyle = c.appearance.skin;
-      ctx.beginPath(); ctx.arc(x, y - 13, 12.5, 0, Math.PI * 2); ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = c.appearance.hair;
-      ctx.beginPath(); ctx.arc(x, y - 16, 12.5, Math.PI, 0); ctx.fill();
-
-      ctx.fillStyle = '#1f1612';
-      ctx.beginPath(); ctx.arc(x - 4, y - 12, 1.8, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(x + 4, y - 12, 1.8, 0, Math.PI * 2); ctx.fill();
+      // Lead customer
+      drawSingleCustomerBody(c.x, c.y, c.appearance, c.isVip, c.isCritic, bob);
 
       if (c.isCritic) {
         ctx.font = '15px serif'; ctx.textAlign = 'center';
@@ -731,7 +892,7 @@ window.DOGALAND_RENDERER = (() => {
 
       let bubbleText = '';
       let bubbleBorder = '#f59e0b';
-      if (c.state === 'in_queue') { bubbleText = c.prefersBar ? '🍸 Bar?' : '🪑 Masa?'; bubbleBorder = '#e35d8a'; }
+      if (c.state === 'in_queue') { const ps = (c.partySize || 1) > 1 ? ` (${c.partySize} kişi)` : ''; bubbleText = c.prefersBar ? '🍸 Bar?' : `🪑 Masa?${ps}`; bubbleBorder = '#e35d8a'; }
       else if (c.state === 'browsing') { bubbleText = '📖 Menü...'; bubbleBorder = '#94a3b8'; }
       else if (c.state === 'waiting_order') { bubbleText = '✋ Sipariş!'; bubbleBorder = '#4cc9f0'; }
       else if (c.state === 'waiting_food') {

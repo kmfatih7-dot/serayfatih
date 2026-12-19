@@ -20,62 +20,51 @@
           <span class="ny-text">🎄 ✨ Happy New Year Seray ✨ ❄️</span>
           <button id="btn-lobby-music" class="btn btn-xs ny-music-btn" title="Yılbaşı Müziğini Aç / Durdur">🎵 Müzik: Açık</button>
         </div>
-        <div class="lobby-pill">✨ FATİH &amp; DOĞA CO-OP BİSTRO, KAFE &amp; GECE BARI • v3.6</div>
+        <div class="lobby-pill">✨ FATİH &amp; DOĞA CO-OP BİSTRO, KAFE &amp; GECE BARI • v5.0</div>
         <h1 class="lobby-title">DOGALAND</h1>
-        <p class="lobby-sub">Mahalle kahvaltıcısından taş fırınlı bistroya, gece 03:00'e kadar açık neon kokteyl barlı zincir imparatorluğuna — Fatih &amp; Doğa birlikte işletiyor.</p>
+        <p class="lobby-sub">Aynı 4 haneli oda kodunu girin — Host olmasa bile herkes kaldığı yerden oynar, diğeri aynı kodla anında katılır.</p>
       </div>
 
       <div class="duo-showcase">
-        <div class="duo-card fatih">
+        <button type="button" class="duo-card fatih selectable active" id="pick-fatih" data-role="host">
           <div class="duo-portrait" id="portrait-fatih">👨‍🍳</div>
           <div>
             <strong>Fatih</strong>
-            <span>Host • Baş Şef &amp; Kurucu</span>
+            <span class="role-sub">Baş Şef • Seçili</span>
           </div>
-        </div>
+        </button>
         <div class="duo-connector">☕ <span>&amp;</span> 🍸</div>
-        <div class="duo-card doga">
+        <button type="button" class="duo-card doga selectable" id="pick-doga" data-role="guest">
           <div class="duo-portrait" id="portrait-doga">👩‍🍳</div>
           <div>
             <strong>Doğa</strong>
-            <span>Guest • Baş Şef &amp; Kurucu</span>
+            <span class="role-sub">Baş Şef • Seç</span>
           </div>
-        </div>
+        </button>
       </div>
 
-      <div class="lobby-grid">
-        <div class="lobby-panel">
-          <h3>👑 Oda Kur (Host: Fatih)</h3>
-          <p>Oda açıp davet kodunu veya linkini Doğa'ya gönder. Dükkan verisi güvenle senin tarayıcında saklanır.</p>
-          <button id="btn-host-game" class="btn btn-primary btn-lg">Oda Kur &amp; Başlat</button>
-          <div id="host-room-info" class="room-box hidden">
-            <div class="room-code-row">
-              <span>Oda Kodu:</span>
-              <strong id="display-room-code">DOGA-0000</strong>
-              <button id="btn-copy-code" class="btn btn-xs btn-ghost" title="Kopyala">📋</button>
-              <button id="btn-copy-link" class="btn btn-xs btn-ghost" title="Davet Linki">🔗 Link</button>
-            </div>
-            <div id="host-status-text" class="net-status waiting">Doğa bekleniyor...</div>
-            <button id="btn-enter-restaurant" class="btn btn-success">Dükkana Gir 🚀</button>
+      <div class="room-entry-panel">
+        <div class="room-entry-head">
+          <h3>🔑 Sonsuz Geçerli 4 Haneli Oda Kodu</h3>
+          <div class="room-quick-btns">
+            <button type="button" id="btn-random-code" class="btn btn-xs btn-ghost" title="Yeni 4 haneli kod üret">🎲 Yeni Kod</button>
+            <button type="button" id="btn-copy-code" class="btn btn-xs btn-ghost" title="Kodu kopyala">📋 Kopyala</button>
+            <button type="button" id="btn-copy-link" class="btn btn-xs btn-ghost" title="Davet linkini kopyala">🔗 Link</button>
           </div>
         </div>
-
-        <div class="lobby-panel">
-          <h3>🌸 Odaya Katıl (Guest: Doğa)</h3>
-          <p>Fatih'in oda kodunu gir ve anında mutfağa bağlan. İkiniz de kasa, mutfak, bar dolabı ve kuryede tam yetkilisiniz.</p>
-          <div class="join-row">
-            <input id="input-room-code" type="text" placeholder="DOGA-4829" maxlength="14" autocomplete="off" />
-            <button id="btn-join-game" class="btn btn-accent">Katıl</button>
-          </div>
-          <div id="guest-status-text" class="net-status"></div>
+        <div class="room-entry-row">
+          <input id="input-room-code" class="room-code-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="4829" maxlength="4" autocomplete="off" />
+          <button type="button" id="btn-enter-room" class="btn btn-primary btn-lg">🚀 Odaya Gir &amp; Oyna</button>
         </div>
+        <div id="room-status-text" class="net-status"></div>
       </div>
 
       <div class="lobby-bottom">
-        <button id="btn-solo-mode" class="btn btn-outline">🎮 Tek Kişi / Hemen Oyna (Fatih)</button>
         <div class="save-bar">
-          <span id="save-info-badge">Kayıt kontrol ediliyor...</span>
-          <button id="btn-reset-save" class="btn btn-xs btn-danger-ghost hidden">Sıfırla</button>
+          <span id="save-info-badge">Oda kaydı kontrol ediliyor...</span>
+          <button type="button" id="btn-migrate-legacy" class="btn btn-xs btn-ghost hidden">📥 Eski Kaydı Aktar</button>
+          <button type="button" id="btn-reset-save" class="btn btn-xs btn-danger-ghost hidden">Bu Odayı Sıfırla</button>
+          <button type="button" id="btn-cloud-config" class="btn btn-xs btn-ghost" title="Firebase Bulut Kayıt bağlantısını ayarla">☁️ Bulut Kayıt</button>
         </div>
       </div>
 
@@ -298,6 +287,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/cloud.js"></script>
   <script src="js/network.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/workbenches.js"></script>

@@ -1,10 +1,10 @@
 /* =========================================================
-   DOGALAND v2.1 — Low-Latency P2P Multiplayer (PeerJS)
-   Multi-STUN NAT Traversal, Dirty-Checked Sync, Auto-Retry,
-   FX Relay & Connection Timeout Protection
+   DOGALAND v4.0 — Permanent 4-Digit Room Code P2P Network
+   Auto-Host / Auto-Join (Hostless), Automatic Host Migration,
+   Mobile Wake-Up Reconnect & Low-Latency Backpressure Guard
    ========================================================= */
 window.DOGALAND_NET = (() => {
-  const PREFIX = 'dogaland-v2-';
+  const PREFIX = 'dogaland-r4-';
   const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
@@ -13,7 +13,8 @@ window.DOGALAND_NET = (() => {
     { urls: 'stun:stun4.l.google.com:19302' },
   ];
 
-  let mode = 'solo';
+  // mode: 'leader' (authoritative room owner) | 'peer' (connected client) | 'offline'
+  let mode = 'offline';
   let peer = null;
   let conn = null;
   let roomCode = '';
@@ -27,13 +28,15 @@ window.DOGALAND_NET = (() => {
   let reconnectTimer = null;
   let reconnectAttempts = 0;
   let manualCleanup = false;
+  let enteredGame = false;
 
   let callbacks = {
     onConnected: null,
     onDisconnected: null,
+    onBecameLeader: null,
     onStateSync: null,
     onRemotePos: null,
-    onGuestAction: null,
+    onPeerAction: null,
     onEmote: null,
     onFx: null,
     onMusicSync: null,
@@ -47,7 +50,17 @@ window.DOGALAND_NET = (() => {
   }
 
   function generateRoomCode() {
-    return `DOGA-${Math.floor(1000 + Math.random() * 9000)}`;
+    return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  function parseRoomCode(raw) {
+    let s = (raw || '').trim();
+    const match = s.match(/[?&]room=([A-Za-z0-9-]+)/i);
+    if (match) s = match[1];
+    const digits = s.replace(/\D/g, '');
+    if (digits.length === 4) return digits;
+    if (digits.length > 4) return digits.slice(-4);
+    return '';
   }
 
   function getPeerOptions() {
@@ -66,37 +79,86 @@ window.DOGALAND_NET = (() => {
     return opts;
   }
 
-  function parseRoomCode(raw) {
-    let s = (raw || '').trim();
-    // If user pasted a full invite URL, extract ?room=...
-    const match = s.match(/[?&]room=([A-Za-z0-9-]+)/i);
-    if (match) s = match[1];
-    s = s.toUpperCase().replace(/[^A-Z0-9-]/g, '');
-    if (!s) return '';
-    return s.startsWith('DOGA-') ? s : `DOGA-${s}`;
+  function clearConnectTimeout() {
+    if (connectTimeout) {
+      clearTimeout(connectTimeout);
+      connectTimeout = null;
+    }
   }
 
-  function startSolo() {
-    cleanup();
-    mode = 'solo';
-    roomCode = '';
+  function clearReconnectTimer() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
   }
 
-  function hostGame(onReady, retryCount = 0) {
+  function stopPingLoop() {
+    if (pingInterval) {
+      clearInterval(pingInterval);
+      pingInterval = null;
+    }
+  }
+
+  // Unified permanent 4-digit room entry:
+  // 1) Tries to claim `dogaland-r4-<code4>` as Leader (so either Fatih or Doğa can play solo immediately).
+  // 2) If room is already live (`unavailable-id`), seamlessly joins as Peer!
+  // 3) If PeerJS is unreachable, falls back to local Leader so progress is never blocked.
+  function enterRoom(codeInput, onReady) {
     cleanup();
     manualCleanup = false;
-    mode = 'host';
-    roomCode = generateRoomCode();
-    if (typeof Peer === 'undefined') {
-      callbacks.onError?.('PeerJS yüklenemedi. İnternet bağlantını kontrol et veya Tek Kişi modunu kullan.');
+    enteredGame = false;
+    roomCode = parseRoomCode(codeInput);
+    if (!roomCode) {
+      callbacks.onError?.('Lütfen 4 haneli bir oda kodu girin (Örn: 4829).');
       return;
     }
-    peer = new Peer(PREFIX + roomCode.toLowerCase(), getPeerOptions());
+    if (typeof Peer === 'undefined') {
+      mode = 'leader';
+      enteredGame = true;
+      onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+      return;
+    }
+
+    tryClaimLeader(onReady, false);
+  }
+
+  function tryClaimLeader(onReady, isFailover = false) {
+    clearConnectTimeout();
+    clearReconnectTimer();
+    if (peer) {
+      try { peer.destroy(); } catch {}
+      peer = null;
+    }
+    mode = 'leader';
+    const roomPeerId = PREFIX + roomCode;
+    let settled = false;
+
+    peer = new Peer(roomPeerId, getPeerOptions());
+
+    connectTimeout = setTimeout(() => {
+      if (!settled && !enteredGame) {
+        settled = true;
+        enteredGame = true;
+        onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+      }
+    }, 6000);
+
     peer.on('open', () => {
-      onReady?.(roomCode);
+      if (settled) return;
+      settled = true;
+      clearConnectTimeout();
+      mode = 'leader';
+      enteredGame = true;
+      if (isFailover) {
+        callbacks.onBecameLeader?.();
+      } else {
+        onReady?.({ mode: 'leader', code: roomCode, connected: false });
+      }
     });
+
     peer.on('connection', (incoming) => {
-      // In a 2-player room, if Guest reconnects (e.g. mobile wake-up), replace any stale channel cleanly
+      // Replace any stale channel cleanly so reconnecting mobile/PC partners always get in
       if (conn && conn !== incoming) {
         const old = conn;
         conn = null;
@@ -107,89 +169,118 @@ window.DOGALAND_NET = (() => {
       conn = incoming;
       setupConnection(conn);
     });
+
     peer.on('disconnected', () => {
-      if (peer && !peer.destroyed) {
+      if (peer && !peer.destroyed && !manualCleanup) {
         try { peer.reconnect(); } catch {}
       }
     });
+
     peer.on('error', (err) => {
-      if (err?.type === 'unavailable-id' && retryCount < 3) {
-        hostGame(onReady, retryCount + 1);
+      if (err?.type === 'unavailable-id' && !settled) {
+        // Room is ALREADY open by partner -> seamlessly join as Peer!
+        settled = true;
+        clearConnectTimeout();
+        try { peer.destroy(); } catch {}
+        peer = null;
+        connectAsPeer(onReady, isFailover);
         return;
       }
-      callbacks.onError?.('Bağlantı hatası: ' + (err?.type || err?.message || 'bilinmiyor'));
+      if (!settled) {
+        settled = true;
+        clearConnectTimeout();
+        enteredGame = true;
+        if (isFailover) {
+          callbacks.onBecameLeader?.();
+        } else {
+          onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+        }
+      }
     });
   }
 
-  function joinGame(codeInput) {
-    cleanup();
-    manualCleanup = false;
-    mode = 'guest';
-    roomCode = parseRoomCode(codeInput);
-    if (!roomCode) {
-      callbacks.onError?.('Geçerli bir oda kodu girin (Örn: DOGA-4829).');
-      return;
-    }
-    if (typeof Peer === 'undefined') {
-      callbacks.onError?.('PeerJS yüklenemedi.');
-      return;
-    }
+  function connectAsPeer(onReady, isFailover = false) {
+    clearConnectTimeout();
+    mode = 'peer';
+    let settled = false;
 
     peer = new Peer(undefined, getPeerOptions());
-    clearConnectTimeout();
+
     connectTimeout = setTimeout(() => {
-      if (!connected) {
-        cleanup();
-        callbacks.onError?.('Odaya bağlanılamadı (zaman aşımı). Fatih\'in odası açık mı, kodu doğru mu kontrol et.');
+      if (!settled && !connected) {
+        settled = true;
+        // Partner's room ID was stale/closing -> promote to Leader seamlessly!
+        tryClaimLeader(onReady, isFailover);
       }
-    }, 12000);
+    }, 5500);
 
     peer.on('open', () => {
-      conn = peer.connect(PREFIX + roomCode.toLowerCase(), {
+      if (settled) return;
+      conn = peer.connect(PREFIX + roomCode, {
         reliable: true,
         serialization: 'json',
       });
-      setupConnection(conn);
+      setupConnection(conn, () => {
+        if (!settled) {
+          settled = true;
+          clearConnectTimeout();
+          enteredGame = true;
+          onReady?.({ mode: 'peer', code: roomCode, connected: true });
+        }
+      });
     });
+
     peer.on('error', (err) => {
-      clearConnectTimeout();
-      const msg =
-        err?.type === 'peer-unavailable'
-          ? `Oda bulunamadı (${roomCode}). Fatih önce "Oda Kur"a basmalı.`
-          : `Odaya bağlanılamadı (${err?.type || 'hata'}).`;
-      callbacks.onError?.(msg);
+      if (!settled) {
+        settled = true;
+        clearConnectTimeout();
+        if (err?.type === 'peer-unavailable') {
+          // Room closed right as we tried to join -> claim it as Leader!
+          tryClaimLeader(onReady, isFailover);
+        } else {
+          enteredGame = true;
+          mode = 'leader';
+          onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+        }
+      }
     });
   }
 
-  function clearReconnectTimer() {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+  // If Leader disconnects while Peer is playing: try 1 quick reconnect, then auto-promote to Leader!
+  function schedulePeerFailover() {
+    if (manualCleanup || mode !== 'peer' || !roomCode || connected) return;
+    clearReconnectTimer();
+    reconnectAttempts++;
+
+    if (reconnectAttempts <= 1) {
+      // Quick retry in case Leader's phone just flickered
+      reconnectTimer = setTimeout(() => {
+        if (manualCleanup || connected || mode !== 'peer' || !roomCode) return;
+        try {
+          if (peer && !peer.destroyed) {
+            if (peer.disconnected) peer.reconnect();
+            if (conn) { try { conn.close(); } catch {} conn = null; }
+            conn = peer.connect(PREFIX + roomCode, { reliable: true, serialization: 'json' });
+            setupConnection(conn);
+            // If still not connected after 2.6s, promote to Leader!
+            reconnectTimer = setTimeout(() => {
+              if (!manualCleanup && !connected && mode === 'peer') {
+                tryClaimLeader(null, true);
+              }
+            }, 2600);
+          } else {
+            tryClaimLeader(null, true);
+          }
+        } catch {
+          tryClaimLeader(null, true);
+        }
+      }, 1500);
+    } else {
+      tryClaimLeader(null, true);
     }
   }
 
-  function scheduleGuestReconnect() {
-    if (manualCleanup || mode !== 'guest' || !roomCode || connected) return;
-    if (reconnectAttempts >= 5) return;
-    clearReconnectTimer();
-    reconnectAttempts++;
-    const delay = Math.min(4500, 1500 + reconnectAttempts * 600);
-    reconnectTimer = setTimeout(() => {
-      if (manualCleanup || connected || mode !== 'guest' || !roomCode) return;
-      try {
-        if (peer && !peer.destroyed) {
-          if (peer.disconnected) peer.reconnect();
-          if (conn) { try { conn.close(); } catch {} conn = null; }
-          conn = peer.connect(PREFIX + roomCode.toLowerCase(), { reliable: true, serialization: 'json' });
-          setupConnection(conn);
-        } else {
-          joinGame(roomCode);
-        }
-      } catch {}
-    }, delay);
-  }
-
-  function setupConnection(c) {
+  function setupConnection(c, onOpenOnce = null) {
     c.on('open', () => {
       if (c !== conn) return;
       clearConnectTimeout();
@@ -199,11 +290,9 @@ window.DOGALAND_NET = (() => {
       lastRecvAt = performance.now();
       lastPosSig = '';
       stopPingLoop();
-      // Immediate first ping so HUD shows ms right away
       sendRaw({ t: 'ping', ts: performance.now() });
       pingInterval = setInterval(() => {
         if (!connected || !conn || !conn.open) return;
-        // Zombie channel guard (critical when mobile switches apps or 4G/WiFi)
         if (lastRecvAt && performance.now() - lastRecvAt > 9500) {
           const dead = conn;
           connected = false;
@@ -211,11 +300,12 @@ window.DOGALAND_NET = (() => {
           stopPingLoop();
           try { dead.close(); } catch {}
           callbacks.onDisconnected?.();
-          if (mode === 'guest') scheduleGuestReconnect();
+          if (mode === 'peer') schedulePeerFailover();
           return;
         }
         sendRaw({ t: 'ping', ts: performance.now() });
       }, 2500);
+      if (onOpenOnce) onOpenOnce();
       callbacks.onConnected?.(mode);
     });
 
@@ -236,16 +326,16 @@ window.DOGALAND_NET = (() => {
           callbacks.onRemotePos?.(msg);
           break;
         case 'state':
-          if (mode === 'guest') callbacks.onStateSync?.(msg.s);
+          if (mode === 'peer') callbacks.onStateSync?.(msg.s);
           break;
         case 'act':
-          if (mode === 'host') callbacks.onGuestAction?.(msg.a);
+          if (mode === 'leader') callbacks.onPeerAction?.(msg.a);
           break;
         case 'emote':
           callbacks.onEmote?.(msg.who, msg.e);
           break;
         case 'fx':
-          if (mode === 'guest') callbacks.onFx?.(msg);
+          if (mode === 'peer') callbacks.onFx?.(msg);
           break;
         case 'music':
           callbacks.onMusicSync?.(!!msg.on, msg.who);
@@ -256,7 +346,7 @@ window.DOGALAND_NET = (() => {
       }
     });
 
-    c.on('close', () => {
+    const onDrop = () => {
       if (c !== conn) return;
       clearConnectTimeout();
       const wasConnected = connected;
@@ -265,46 +355,20 @@ window.DOGALAND_NET = (() => {
       conn = null;
       if (wasConnected) {
         callbacks.onDisconnected?.();
-        if (mode === 'guest') scheduleGuestReconnect();
+        if (mode === 'peer') schedulePeerFailover();
       }
-    });
+    };
 
-    c.on('error', () => {
-      if (c !== conn) return;
-      clearConnectTimeout();
-      const wasConnected = connected;
-      connected = false;
-      stopPingLoop();
-      if (wasConnected) {
-        callbacks.onDisconnected?.();
-        if (mode === 'guest') scheduleGuestReconnect();
-      }
-    });
-  }
-
-  function clearConnectTimeout() {
-    if (connectTimeout) {
-      clearTimeout(connectTimeout);
-      connectTimeout = null;
-    }
-  }
-
-  function stopPingLoop() {
-    if (pingInterval) {
-      clearInterval(pingInterval);
-      pingInterval = null;
-    }
+    c.on('close', onDrop);
+    c.on('error', onDrop);
   }
 
   function sendRaw(payload) {
     if (conn && conn.open) {
-      try {
-        conn.send(payload);
-      } catch {}
+      try { conn.send(payload); } catch {}
     }
   }
 
-  // Dirty-checked position sender: only transmits when moved or every 1s heartbeat
   function sendPosition(x, y, dir, walking, hand, force = false, activity = null) {
     if (!connected) return;
     const rx = Math.round(x);
@@ -329,15 +393,14 @@ window.DOGALAND_NET = (() => {
   }
 
   function sendState(s, priority = false) {
-    if (mode !== 'host' || !connected || !conn || !conn.open) return;
-    // Backpressure guard: drop non-priority periodic snapshots if WebRTC buffer is congested
+    if (mode !== 'leader' || !connected || !conn || !conn.open) return;
     const dc = conn.dataChannel || conn._dc;
     if (!priority && dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 49152) return;
     sendRaw({ t: 'state', s });
   }
 
   function sendAction(a) {
-    if (mode === 'guest' && connected) sendRaw({ t: 'act', a });
+    if (mode === 'peer' && connected) sendRaw({ t: 'act', a });
   }
 
   function sendEmote(who, e) {
@@ -345,7 +408,7 @@ window.DOGALAND_NET = (() => {
   }
 
   function sendFx(fx) {
-    if (mode === 'host' && connected) sendRaw({ t: 'fx', ...fx });
+    if (mode === 'leader' && connected) sendRaw({ t: 'fx', ...fx });
   }
 
   function cleanup() {
@@ -375,29 +438,30 @@ window.DOGALAND_NET = (() => {
       }
       if (connected && conn && conn.open) {
         sendRaw({ t: 'ping', ts: performance.now() });
-      } else if (mode === 'guest' && roomCode && !manualCleanup) {
+      } else if (enteredGame && mode === 'peer' && roomCode && !manualCleanup) {
         reconnectAttempts = 0;
-        scheduleGuestReconnect();
+        schedulePeerFailover();
       }
     });
   }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('online', () => {
       if (peer && !peer.destroyed && peer.disconnected) {
         try { peer.reconnect(); } catch {}
       }
-      if (mode === 'guest' && roomCode && !connected && !manualCleanup) {
+      if (enteredGame && mode === 'peer' && roomCode && !connected && !manualCleanup) {
         reconnectAttempts = 0;
-        scheduleGuestReconnect();
+        schedulePeerFailover();
       }
     });
   }
 
   return {
     setCallbacks,
-    startSolo,
-    hostGame,
-    joinGame,
+    generateRoomCode,
+    parseRoomCode,
+    enterRoom,
     sendPosition,
     sendState,
     sendAction,
@@ -407,6 +471,7 @@ window.DOGALAND_NET = (() => {
     sendActivity,
     cleanup,
     getMode: () => mode,
+    isLeader: () => mode !== 'peer',
     getRoomCode: () => roomCode,
     isConnected: () => connected,
     getPing: () => pingMs,

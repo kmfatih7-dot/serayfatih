@@ -10,6 +10,7 @@
   const RENDERER = window.DOGALAND_RENDERER;
   const WB = window.DOGALAND_WORKBENCHES;
   const ENGINE = window.DOGALAND_ENGINE;
+  const CLOUD = window.DOGALAND_CLOUD;
 
   let currentRecipeTab = 'breakfast';
   let currentShopTab = 'equipment';
@@ -27,80 +28,153 @@
   const gameScreen = document.getElementById('game-screen');
   const canvas = document.getElementById('game-canvas');
 
-  // ================= LOBBY =================
+  // ================= LOBBY (v4.0 PERMANENT 4-DIGIT ROOM CODE) =================
+  let selectedCharRole = 'host';
+  try {
+    const savedRole = localStorage.getItem('dogaland_last_role');
+    if (savedRole === 'host' || savedRole === 'guest') selectedCharRole = savedRole;
+  } catch {}
+
+  function setSelectedCharRole(role) {
+    selectedCharRole = role === 'guest' ? 'guest' : 'host';
+    try { localStorage.setItem('dogaland_last_role', selectedCharRole); } catch {}
+    const pf = document.getElementById('pick-fatih');
+    const pd = document.getElementById('pick-doga');
+    if (pf && pd) {
+      pf.classList.toggle('active', selectedCharRole === 'host');
+      pd.classList.toggle('active', selectedCharRole === 'guest');
+      const fs = pf.querySelector('.role-sub');
+      const ds = pd.querySelector('.role-sub');
+      if (fs) fs.textContent = selectedCharRole === 'host' ? 'Baş Şef • Seçili ✓' : 'Baş Şef • Seç';
+      if (ds) ds.textContent = selectedCharRole === 'guest' ? 'Baş Şef • Seçili ✓' : 'Baş Şef • Seç';
+    }
+  }
+
+  function getLobbyRoomCode() {
+    const inp = document.getElementById('input-room-code');
+    return NET.parseRoomCode(inp ? inp.value : '');
+  }
+
   function initLobby() {
-    updateSaveBadge();
+    const codeInp = document.getElementById('input-room-code');
+    const st = document.getElementById('room-status-text');
     const roomParam = new URLSearchParams(window.location.search).get('room');
-    if (roomParam) {
-      document.getElementById('input-room-code').value = roomParam.toUpperCase();
-      const gs = document.getElementById('guest-status-text');
-      gs.textContent = 'Davet linki algılandı! Katıl\'a basarak Fatih\'in odasına gir.';
-      gs.className = 'net-status waiting';
+    let initialCode = NET.parseRoomCode(roomParam || '');
+    if (!initialCode) {
+      try { initialCode = NET.parseRoomCode(localStorage.getItem('dogaland_last_room') || ''); } catch {}
+    }
+    if (!initialCode) initialCode = NET.generateRoomCode();
+    if (codeInp) codeInp.value = initialCode;
+
+    if (roomParam && st) {
+      st.textContent = `Davet linki algılandı (Oda ${initialCode})! Şefini seçip hemen gir.`;
+      st.className = 'net-status connected';
     }
 
-    document.getElementById('btn-host-game').addEventListener('click', () => {
-      const st = document.getElementById('host-status-text');
-      st.textContent = 'Oda oluşturuluyor...';
-      st.className = 'net-status waiting';
-      document.getElementById('host-room-info').classList.remove('hidden');
-      NET.setCallbacks({
-        onConnected: () => {
-          st.textContent = '🌸 Doğa odaya bağlandı! Hemen "Dükkana Gir"e bas!';
-          st.className = 'net-status connected';
-          AUDIO.playLevelUp();
-          showToast('Doğa odaya bağlandı! ❤️', 'success');
-        },
-        onError: (m) => { st.textContent = m; st.className = 'net-status error'; },
-      });
-      NET.hostGame((code) => {
-        document.getElementById('display-room-code').textContent = code;
-        st.textContent = 'Oda hazır! Kodu Doğa\'ya gönder veya hemen dükkana gir.';
-        st.className = 'net-status connected';
-      });
+    setSelectedCharRole(selectedCharRole);
+    updateSaveBadge();
+
+    document.getElementById('pick-fatih')?.addEventListener('click', () => setSelectedCharRole('host'));
+    document.getElementById('pick-doga')?.addEventListener('click', () => setSelectedCharRole('guest'));
+
+    codeInp?.addEventListener('input', () => {
+      codeInp.value = codeInp.value.replace(/\D/g, '').slice(0, 4);
+      updateSaveBadge();
     });
 
-    document.getElementById('btn-copy-code').addEventListener('click', () => {
-      navigator.clipboard?.writeText(NET.getRoomCode());
-      showToast(`Oda kodu kopyalandı: ${NET.getRoomCode()}`, 'success');
+    document.getElementById('btn-random-code')?.addEventListener('click', () => {
+      if (codeInp) codeInp.value = NET.generateRoomCode();
+      updateSaveBadge();
     });
 
-    document.getElementById('btn-copy-link').addEventListener('click', () => {
-      const url = `${window.location.origin}${window.location.pathname}?room=${NET.getRoomCode()}`;
+    document.getElementById('btn-copy-code')?.addEventListener('click', () => {
+      const c = getLobbyRoomCode();
+      if (!c) { showToast('Önce 4 haneli bir kod gir!', 'danger'); return; }
+      navigator.clipboard?.writeText(c);
+      showToast(`Oda kodu kopyalandı: ${c}`, 'success');
+    });
+
+    function buildInviteUrl(c) {
+      const base = `${window.location.origin}${window.location.pathname}?room=${c}`;
+      return (CLOUD && CLOUD.isEnabled()) ? `${base}&cloud=${encodeURIComponent(CLOUD.getUrl())}` : base;
+    }
+
+    function openCloudConfigPrompt() {
+      const cur = CLOUD ? CLOUD.getUrl() : '';
+      const val = prompt(
+        '☁️ Bulut Kayıt (Firebase Realtime Database URL):\n' +
+        'Örn: https://dogaland-xxxx-default-rtdb.europe-west1.firebasedatabase.app\n\n' +
+        'Bir kez girdiğinizde oda kodunuzdaki ilerleme tüm telefon/bilgisayarlarda otomatik senkronize olur. Kapatmak için boş bırakıp Tamam\'a basın.',
+        cur
+      );
+      if (val === null) return;
+      if (CLOUD) {
+        const saved = CLOUD.setUrl(val);
+        updateSaveBadge();
+        if (saved) {
+          showToast('☁️ Bulut Kayıt aktif! Oda ilerlemesi tüm cihazlarda senkronize edilecek.', 'success');
+          if (ENGINE && ENGINE.getState && ENGINE.getState().roomCode) ENGINE.saveGame(true, true);
+        } else {
+          showToast('☁️ Bulut Kayıt devre dışı bırakıldı (yerel kayıt aktif).', 'info');
+        }
+      }
+    }
+
+    document.getElementById('btn-cloud-config')?.addEventListener('click', openCloudConfigPrompt);
+
+    document.getElementById('btn-copy-link')?.addEventListener('click', () => {
+      const c = getLobbyRoomCode();
+      if (!c) { showToast('Önce 4 haneli bir kod gir!', 'danger'); return; }
+      const url = buildInviteUrl(c);
       navigator.clipboard?.writeText(url);
-      showToast('Davet linki kopyalandı! ❤️', 'success');
+      showToast(`Oda ${c} davet linki kopyalandı! ❤️`, 'success');
     });
 
-    document.getElementById('btn-enter-restaurant').addEventListener('click', () => startGame('host'));
-
-    const doJoin = () => {
-      const code = document.getElementById('input-room-code').value.trim();
-      const st = document.getElementById('guest-status-text');
-      if (!code) { st.textContent = 'Oda kodu girin!'; st.className = 'net-status error'; return; }
-      st.textContent = `${code.toUpperCase()} odasına bağlanılıyor...`;
-      st.className = 'net-status waiting';
+    const doEnterRoom = () => {
+      const c = getLobbyRoomCode();
+      if (!c) {
+        if (st) { st.textContent = 'Lütfen 4 haneli bir oda kodu girin (Örn: 4829).'; st.className = 'net-status error'; }
+        return;
+      }
+      try { localStorage.setItem('dogaland_last_room', c); } catch {}
+      const enterBtn = document.getElementById('btn-enter-room');
+      if (enterBtn) enterBtn.disabled = true;
+      if (st) { st.textContent = `Oda ${c} açılıyor / bağlanılıyor...`; st.className = 'net-status waiting'; }
       NET.setCallbacks({
-        onConnected: () => startGame('guest'),
-        onError: (m) => { st.textContent = m; st.className = 'net-status error'; },
+        onError: (m) => {
+          if (enterBtn) enterBtn.disabled = false;
+          if (st) { st.textContent = m; st.className = 'net-status error'; }
+        },
       });
-      NET.joinGame(code);
+      NET.enterRoom(c, () => {
+        if (enterBtn) enterBtn.disabled = false;
+        startGame(selectedCharRole, c);
+      });
     };
 
-    document.getElementById('btn-join-game').addEventListener('click', doJoin);
-    document.getElementById('input-room-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
+    document.getElementById('btn-enter-room')?.addEventListener('click', doEnterRoom);
+    codeInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') doEnterRoom(); });
 
     const lobbyMusicBtn = document.getElementById('btn-lobby-music');
     if (lobbyMusicBtn) lobbyMusicBtn.addEventListener('click', () => { ENGINE.toggleSyncedMusic(); syncMusicButtons(); });
     syncMusicButtons();
-    document.getElementById('btn-solo-mode').addEventListener('click', () => {
-      NET.startSolo();
-      startGame('host');
+
+    document.getElementById('btn-migrate-legacy')?.addEventListener('click', () => {
+      const c = getLobbyRoomCode();
+      if (!c) return;
+      if (ENGINE.migrateLegacyToRoom(c)) {
+        updateSaveBadge();
+        showToast(`Eski kayıt Oda ${c}'e aktarıldı! 💾`, 'success');
+      }
     });
 
-    document.getElementById('btn-reset-save').addEventListener('click', () => {
-      if (confirm('Kayıtlı Dogaland ilerlemesi sıfırlansın mı?')) {
-        ENGINE.resetSave();
+    document.getElementById('btn-reset-save')?.addEventListener('click', () => {
+      const c = getLobbyRoomCode();
+      if (!c) return;
+      if (confirm(`Oda ${c} içindeki kayıtlı ilerleme sıfırlansın mı?`)) {
+        ENGINE.resetSave(c);
         updateSaveBadge();
-        showToast('Kayıt sıfırlandı.', 'info');
+        showToast(`Oda ${c} kaydı sıfırlandı.`, 'info');
       }
     });
   }
@@ -108,17 +182,30 @@
   function updateSaveBadge() {
     const b = document.getElementById('save-info-badge');
     const r = document.getElementById('btn-reset-save');
-    const sum = ENGINE.getSaveSummary();
-    if (sum) {
-      b.textContent = `💾 Kayıt: Gün ${sum.day} • ${DATA.formatTL(sum.money)} • Lv.${sum.tier} • ${sum.branches} Şube`;
-      r.classList.remove('hidden');
-    } else {
-      b.textContent = '✨ Yeni Oyun (Kayıt yok)';
-      r.classList.add('hidden');
+    const m = document.getElementById('btn-migrate-legacy');
+    const c = getLobbyRoomCode();
+    if (!c) {
+      b.textContent = '🔑 4 haneli oda kodunu gir (Örn: 4829)';
+      r?.classList.add('hidden');
+      m?.classList.add('hidden');
+      return;
     }
+    const cloudTag = (CLOUD && CLOUD.isEnabled()) ? ' • ☁️ Bulut Aktif' : '';
+    const sum = ENGINE.getSaveSummary(c);
+    if (sum) {
+      b.textContent = `💾 Oda ${c}: Gün ${sum.day} • ${DATA.formatTL(sum.money)} • Lv.${sum.tier} • ${sum.branches} Şube${cloudTag}`;
+      r?.classList.remove('hidden');
+      m?.classList.add('hidden');
+    } else {
+      b.textContent = `✨ Oda ${c}: Yeni Dükkan (İlerleme bu koda kaydedilir)${cloudTag}`;
+      r?.classList.add('hidden');
+      if (m) m.classList.toggle('hidden', !ENGINE.hasLegacySave());
+    }
+    const cb = document.getElementById('btn-cloud-config');
+    if (cb) cb.textContent = (CLOUD && CLOUD.isEnabled()) ? '☁️ Bulut: Açık ✓' : '☁️ Bulut Kayıt';
   }
 
-  function startGame(role) {
+  function startGame(role, roomCode) {
     lobbyScreen.classList.add('hidden');
     gameScreen.classList.remove('hidden');
     RENDERER.init(canvas);
@@ -126,7 +213,7 @@
     window.visualViewport?.addEventListener('resize', RENDERER.resize);
     window.addEventListener('orientationchange', () => setTimeout(RENDERER.resize, 220));
 
-    ENGINE.init(role, {
+    ENGINE.init(role, roomCode, {
       onToast: showToast,
       onDayEnd: openDaySummary,
       onDayStarted: () => document.getElementById('day-summary-modal')?.classList.add('hidden'),
@@ -199,9 +286,25 @@
       return;
     }
 
-    // 3. Customers
+    // 3. Customers (including 2nd/3rd/4th companions in couples & groups!)
     for (const c of state.customers) {
-      if (Math.hypot(pt.x - c.x, pt.y - (c.y - 10)) <= 28 + pad) {
+      let hit = Math.hypot(pt.x - c.x, pt.y - (c.y - 10)) <= 28 + pad;
+      if (!hit && Array.isArray(c.companions) && c.companions.length > 0) {
+        const tl = c.tableId ? DATA.TABLE_LAYOUT.find((x) => x.id === c.tableId) : null;
+        for (let idx = 0; idx < c.companions.length; idx++) {
+          let cx = c.x, cy = c.y;
+          if (tl && !tl.isBarSeat && c.state !== 'in_queue' && c.state !== 'walking_in') {
+            const seats = [[tl.x + 114, tl.y + 38], [tl.x + 52, tl.y - 8], [tl.x + 52, tl.y + 82]];
+            [cx, cy] = seats[idx] || [tl.x + 114, tl.y + 38];
+          } else {
+            const qOff = [[18, 10], [-18, 12], [0, 22]];
+            const [ox, oy] = qOff[idx] || [16, 10];
+            cx = c.x + ox; cy = c.y + oy;
+          }
+          if (Math.hypot(pt.x - cx, pt.y - (cy - 10)) <= 28 + pad) { hit = true; break; }
+        }
+      }
+      if (hit) {
         if (c.state === 'in_queue') {
           walkOrRun(c.x, c.y, () => ENGINE.dispatchAction({ type: 'seat_customer', customerId: c.id }));
           return;
@@ -300,9 +403,14 @@
 
     const netL = document.getElementById('hud-net-label');
     const pingEl = document.getElementById('hud-ping');
-    if (NET.getMode() === 'solo') { netL.textContent = 'Tek Kişi'; pingEl.textContent = ''; }
-    else if (NET.isConnected()) { netL.textContent = 'Fatih + Doğa ❤️'; pingEl.textContent = NET.getPing() ? `${NET.getPing()}ms` : 'P2P'; }
-    else { netL.textContent = `Oda: ${NET.getRoomCode()}`; pingEl.textContent = NET.getMode() === 'guest' ? 'Bağlanıyor...' : 'Bekliyor'; }
+    const rCode = ENGINE.getActiveRoomCode();
+    if (NET.isConnected()) {
+      netL.textContent = `Oda ${rCode} • Fatih + Doğa ❤️`;
+      pingEl.textContent = NET.getPing() ? `${NET.getPing()}ms` : 'P2P';
+    } else {
+      netL.textContent = `Oda: ${rCode}`;
+      pingEl.textContent = NET.getMode() === 'peer' ? 'Bağlanıyor...' : 'Hazır';
+    }
 
     const onCnt = state.onlineOrders.filter((o) => o.status !== 'delivered').length;
     const ob = document.getElementById('online-badge');
@@ -394,15 +502,18 @@
     const gh = state.players.guest.hand
       ? DATA.getItemMeta(state.players.guest.hand).emoji + ' ' + DATA.getItemMeta(state.players.guest.hand).name
       : 'Boş';
-    const guestOnline = state.players.guest.active || ENGINE.getLocalRole() === 'guest';
+    const fatihOnline = state.players.host.active || ENGINE.getLocalRole() === 'host';
+    const dogaOnline = state.players.guest.active || ENGINE.getLocalRole() === 'guest';
     const hEn = Math.round(state.players.host.energy ?? 100);
     const gEn = Math.round(state.players.guest.energy ?? 100);
     const hAct = state.players.host.activity ? ` • ${state.players.host.activity}` : '';
     const gAct = state.players.guest.activity ? ` • ${state.players.guest.activity}` : '';
     const teamHtml = `
-      <div class="team-row"><strong>👨‍🍳 Fatih <small style="color:${hEn < 30 ? '#f87171' : '#86efac'}">⚡%${hEn}</small></strong><span class="team-hand">${hh}${hAct}</span></div>
-      <div class="team-row" style="opacity:${guestOnline ? 1 : 0.45}">
-        <strong>👩‍🍳 Doğa ${guestOnline ? `<small style="color:${gEn < 30 ? '#f87171' : '#86efac'}">⚡%${gEn}</small>` : ''}</strong><span class="team-hand">${guestOnline ? gh + gAct : 'Bekleniyor'}</span>
+      <div class="team-row" style="opacity:${fatihOnline ? 1 : 0.45}">
+        <strong>👨‍🍳 Fatih ${fatihOnline ? `<small style="color:${hEn < 30 ? '#f87171' : '#86efac'}">⚡%${hEn}</small>` : ''}</strong><span class="team-hand">${fatihOnline ? hh + hAct : 'Bekleniyor'}</span>
+      </div>
+      <div class="team-row" style="opacity:${dogaOnline ? 1 : 0.45}">
+        <strong>👩‍🍳 Doğa ${dogaOnline ? `<small style="color:${gEn < 30 ? '#f87171' : '#86efac'}">⚡%${gEn}</small>` : ''}</strong><span class="team-hand">${dogaOnline ? gh + gAct : 'Bekleniyor'}</span>
       </div>`;
     if (teamHtml !== lastTeamHtml) {
       lastTeamHtml = teamHtml;
@@ -648,7 +759,7 @@
 
   function openSettings() {
     const room = NET.getRoomCode();
-    const url = room ? `${window.location.origin}${window.location.pathname}?room=${room}` : '';
+    const url = room ? `${window.location.origin}${window.location.pathname}?room=${room}${(CLOUD && CLOUD.isEnabled()) ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}` : '';
     const b = document.getElementById('settings-body');
     b.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px;">
@@ -659,11 +770,21 @@
             <button id="s-save" class="btn btn-sm btn-success">💾 Şimdi Kaydet</button>
             <button id="s-exp" class="btn btn-sm btn-dark">📋 JSON Kopyala</button>
             <button id="s-imp" class="btn btn-sm btn-outline">📥 JSON Yükle</button>
+            <button id="s-cloud" class="btn btn-sm btn-accent">☁️ Bulut Kayıt ${(CLOUD && CLOUD.isEnabled()) ? "(Aktif ✓)" : "Bağla"}</button>
           </div>
         </div>
       </div>`;
     b.querySelector('#s-copy')?.addEventListener('click', () => { navigator.clipboard?.writeText(url); showToast('Link kopyalandı!', 'success'); });
-    b.querySelector('#s-save')?.addEventListener('click', () => { ENGINE.saveGame(); showToast('Kaydedildi! 💾', 'success'); });
+    b.querySelector('#s-save')?.addEventListener('click', () => { ENGINE.saveGame(true, true); showToast('Kaydedildi! 💾', 'success'); });
+    b.querySelector('#s-cloud')?.addEventListener('click', () => {
+      const cur = CLOUD ? CLOUD.getUrl() : '';
+      const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', cur);
+      if (val === null || !CLOUD) return;
+      const saved = CLOUD.setUrl(val);
+      if (saved) { ENGINE.saveGame(true, true); showToast('☁️ Bulut Kayıt bağlandı ve senkronize edildi!', 'success'); }
+      else showToast('☁️ Bulut Kayıt kapatıldı.', 'info');
+      openSettings();
+    });
     b.querySelector('#s-exp')?.addEventListener('click', () => { navigator.clipboard?.writeText(ENGINE.exportSaveJSON()); showToast('Kayıt panoya kopyalandı!', 'success'); });
     b.querySelector('#s-imp')?.addEventListener('click', () => {
       const str = prompt('JSON kayıt metnini yapıştırın:');
@@ -695,8 +816,11 @@
   function bindGameEvents() {
     if (bound) return;
     bound = true;
-    canvas.addEventListener('pointerdown', (e) => { lastPointerType = e.pointerType || ''; });
-    canvas.addEventListener('click', handleCanvasClick);
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      lastPointerType = e.pointerType || '';
+      handleCanvasClick(e);
+    });
     document.getElementById('btn-toggle-open').addEventListener('click', () => ENGINE.dispatchAction({ type: 'toggle_open' }));
     const pauseBtn = document.getElementById('btn-pause-toggle');
     if (pauseBtn) pauseBtn.addEventListener('click', () => ENGINE.dispatchAction({ type: 'toggle_pause' }));

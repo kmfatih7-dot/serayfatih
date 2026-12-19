@@ -10,13 +10,23 @@ window.DOGALAND_ENGINE = (() => {
   const AUDIO = window.DOGALAND_AUDIO;
   const NET = window.DOGALAND_NET;
   const RENDERER = window.DOGALAND_RENDERER;
+  const CLOUD = window.DOGALAND_CLOUD;
 
-  const SAVE_KEY = 'dogaland_v2_save';
+  const ROOM_SAVE_PREFIX = 'dogaland_room_';
+  const LEGACY_SAVE_KEY = 'dogaland_v2_save';
   const WORLD_W = 1020;
   const WORLD_H = 620;
 
   let state = createInitialState();
-  let localRole = 'host';
+  let localRole = 'host'; // Character identity: 'host' (Fatih) | 'guest' (Doğa)
+  let activeRoomCode = '4829';
+  let saveAccum = 0;
+  let lastSavedSig = '';
+  let pendingAssignedRole = null;
+
+  function partnerRole() { return localRole === 'host' ? 'guest' : 'host'; }
+  function isLeader() { return NET.isLeader(); }
+  function getRoomSaveKey(code) { return ROOM_SAVE_PREFIX + (code || activeRoomCode || '4829'); }
   let keys = {};
   let running = false;
   let listenersBound = false;
@@ -78,15 +88,18 @@ window.DOGALAND_ENGINE = (() => {
       customers: [],
       onlineOrders: [],
       spills: [],
+      staffNpcs: [],
       dailySpecial: pickDailySpecial(starter),
       combo: 0,
       activeEvent: null,
       dailyStats: freshDailyStats(),
+      saveVersion: 0,
+      savedAt: 0,
       players: {
-        host: { name: 'Fatih', role: 'host', x: 340, y: 132, dir: 0, walking: false, hand: null, handQuality: 90, handFrom: null, energy: 100, activity: null },
+        host: { name: 'Fatih', role: 'host', x: 340, y: 132, dir: 0, walking: false, hand: null, handQuality: 90, handFrom: null, energy: 100, activity: null, active: false },
         guest: { name: 'Doğa', role: 'guest', x: 490, y: 132, dir: 0, walking: false, hand: null, handQuality: 90, handFrom: null, energy: 100, activity: null, active: false },
       },
-      logs: ['✨ Dogaland v3.6 hazır! Dükkanı açıp kapıdaki ilk misafirleri karşılayın.'],
+      logs: ['✨ Dogaland v5.0 hazır! Tüm ilerleme 4 haneli oda kodunuza otomatik kaydedilir.'],
     };
   }
 
@@ -117,19 +130,19 @@ window.DOGALAND_ENGINE = (() => {
   }
   function notify(m, t = 'info') { uiCbs.onToast?.(m, t); }
 
-  // ================= FX RELAY (HOST -> GUEST FEEDBACK) =================
+  // ================= FX RELAY (LEADER -> PEER FEEDBACK) =================
   function emitFloat(x, y, text, color = '#4ade80', targetRole = 'all') {
     if (targetRole === 'all' || targetRole === localRole) {
       RENDERER.spawnFloat(x, y, text, color);
     }
-    if (localRole === 'host' && NET.isConnected() && (targetRole === 'all' || targetRole === 'guest')) {
+    if (isLeader() && NET.isConnected() && (targetRole === 'all' || targetRole === partnerRole())) {
       NET.sendFx({ kind: 'float', x: Math.round(x), y: Math.round(y), text, color });
     }
   }
 
   function emitToast(msg, type = 'info', targetRole = 'all') {
     if (targetRole === 'all' || targetRole === localRole) notify(msg, type);
-    if (localRole === 'host' && NET.isConnected() && (targetRole === 'all' || targetRole === 'guest')) {
+    if (isLeader() && NET.isConnected() && (targetRole === 'all' || targetRole === partnerRole())) {
       NET.sendFx({ kind: 'toast', msg, tone: type });
     }
   }
@@ -137,131 +150,244 @@ window.DOGALAND_ENGINE = (() => {
   function emitSfx(name, targetRole = 'all') {
     const fn = AUDIO[name];
     if (fn && (targetRole === 'all' || targetRole === localRole)) fn();
-    if (localRole === 'host' && NET.isConnected() && (targetRole === 'all' || targetRole === 'guest')) {
+    if (isLeader() && NET.isConnected() && (targetRole === 'all' || targetRole === partnerRole())) {
       NET.sendFx({ kind: 'sfx', name });
     }
   }
 
-  // ================= SAVE / LOAD =================
-  function getSaveSummary() {
+  // ================= PER-ROOM-CODE PERSISTENT SAVE (BOTH DEVICES) =================
+  function readRoomSave(code) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(getRoomSaveKey(code));
       if (!raw) return null;
       const p = JSON.parse(raw);
-      return { day: p.day || 1, money: p.money || 0, tier: p.venueTier || 1, branches: (p.branches || []).length };
+      return (p && typeof p.money === 'number') ? p : null;
     } catch { return null; }
   }
-  function saveGame() {
-    if (localRole !== 'host') return;
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({
-        day: state.day, money: state.money, totalEarned: state.totalEarned,
-        rating: state.rating, reviews: state.reviews, venueTier: state.venueTier,
-        unlockedRecipes: state.unlockedRecipes, upgrades: state.upgrades, branches: state.branches,
-      }));
-    } catch {}
+
+  function hasLegacySave() {
+    try { return !!localStorage.getItem(LEGACY_SAVE_KEY); } catch { return false; }
   }
-  function loadGame() {
+
+  function migrateLegacyToRoom(code) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(LEGACY_SAVE_KEY);
       if (!raw) return false;
-      const s = JSON.parse(raw);
-      state = createInitialState();
-      state.day = s.day || 1;
-      state.money = typeof s.money === 'number' ? s.money : 1500;
-      state.totalEarned = s.totalEarned || 0;
-      state.rating = s.rating || 4.3;
-      state.reviews = s.reviews || 0;
-      state.venueTier = s.venueTier || 1;
-      if (Array.isArray(s.unlockedRecipes) && s.unlockedRecipes.length) {
-        state.unlockedRecipes = s.unlockedRecipes.filter((id) => DATA.getRecipe(id));
-      }
-      state.upgrades = Array.isArray(s.upgrades) ? s.upgrades : [];
-      state.branches = Array.isArray(s.branches) ? s.branches : [];
-      state.dailySpecial = pickDailySpecial(state.unlockedRecipes);
-      addLog(`💾 Kayıt yüklendi: Gün ${state.day} • ${DATA.formatTL(state.money)}`);
+      const p = JSON.parse(raw);
+      if (typeof p.money !== 'number') return false;
+      p.saveVersion = (p.saveVersion || 0) + 1;
+      p.savedAt = Date.now();
+      localStorage.setItem(getRoomSaveKey(code), JSON.stringify(p));
       return true;
     } catch { return false; }
   }
-  function resetSave() { try { localStorage.removeItem(SAVE_KEY); } catch {} state = createInitialState(); }
-  function exportSaveJSON() { saveGame(); return localStorage.getItem(SAVE_KEY) || '{}'; }
+
+  function isNewerSave(cand, cur) {
+    if (!cand || typeof cand.money !== 'number') return false;
+    if (!cur) return true;
+    if ((cand.day || 1) !== (cur.day || 1)) return (cand.day || 1) > (cur.day || 1);
+    if ((cand.saveVersion || 0) !== (cur.saveVersion || 0)) return (cand.saveVersion || 0) > (cur.saveVersion || 0);
+    if ((cand.totalEarned || 0) !== (cur.totalEarned || 0)) return (cand.totalEarned || 0) > (cur.totalEarned || 0);
+    return (cand.savedAt || 0) > (cur.savedAt || 0);
+  }
+
+  function getSaveSummary(code) {
+    const p = readRoomSave(code);
+    if (!p) return null;
+    return { day: p.day || 1, money: p.money || 0, tier: p.venueTier || 1, branches: (p.branches || []).length, savedAt: p.savedAt || 0 };
+  }
+
+  function buildSaveObject(bumpVersion = false) {
+    if (bumpVersion && isLeader()) {
+      state.saveVersion = (state.saveVersion || 0) + 1;
+      state.savedAt = Date.now();
+    }
+    return {
+      day: state.day, money: state.money, totalEarned: state.totalEarned,
+      rating: state.rating, reviews: state.reviews, venueTier: state.venueTier,
+      unlockedRecipes: state.unlockedRecipes, upgrades: state.upgrades, branches: state.branches,
+      dailySpecial: state.dailySpecial,
+      saveVersion: state.saveVersion || 1,
+      savedAt: state.savedAt || Date.now(),
+    };
+  }
+
+  function saveGame(bumpVersion = true, immediateCloud = false, keepalive = false) {
+    if (!activeRoomCode) return;
+    try {
+      const obj = buildSaveObject(bumpVersion);
+      const sig = `${obj.day}|${obj.money}|${obj.totalEarned}|${obj.venueTier}|${obj.unlockedRecipes.length}|${obj.upgrades.length}|${obj.branches.length}|${obj.saveVersion}`;
+      if (sig === lastSavedSig && !immediateCloud && !keepalive) return;
+      lastSavedSig = sig;
+      localStorage.setItem(getRoomSaveKey(activeRoomCode), JSON.stringify(obj));
+      if (CLOUD?.isEnabled() && (isLeader() || bumpVersion)) {
+        CLOUD.saveRoom(activeRoomCode, obj, immediateCloud, keepalive);
+      }
+    } catch {}
+  }
+
+  function applySaveObject(s) {
+    if (!s || typeof s.money !== 'number') return false;
+    const prevHostAct = state.players?.host?.active || false;
+    const prevGuestAct = state.players?.guest?.active || false;
+    state = createInitialState();
+    state.day = s.day || 1;
+    state.money = s.money;
+    state.totalEarned = s.totalEarned || 0;
+    state.rating = s.rating || 4.3;
+    state.reviews = s.reviews || 0;
+    state.venueTier = s.venueTier || 1;
+    if (Array.isArray(s.unlockedRecipes) && s.unlockedRecipes.length) {
+      state.unlockedRecipes = s.unlockedRecipes.filter((id) => DATA.getRecipe(id));
+    }
+    state.upgrades = Array.isArray(s.upgrades) ? s.upgrades : [];
+    state.branches = Array.isArray(s.branches) ? s.branches : [];
+    state.dailySpecial = (s.dailySpecial && DATA.getRecipe(s.dailySpecial)) ? s.dailySpecial : pickDailySpecial(state.unlockedRecipes);
+    state.saveVersion = s.saveVersion || 1;
+    state.savedAt = s.savedAt || Date.now();
+    state.players.host.active = prevHostAct;
+    state.players.guest.active = prevGuestAct;
+    addLog(`💾 Oda ${activeRoomCode} yüklendi: Gün ${state.day} • ${DATA.formatTL(state.money)}`);
+    return true;
+  }
+
+  function loadGame(code) {
+    const targetCode = code || activeRoomCode;
+    const s = readRoomSave(targetCode);
+    if (!s) {
+      state = createInitialState();
+      return false;
+    }
+    return applySaveObject(s);
+  }
+
+  function resetSave(code) {
+    const c = code || activeRoomCode;
+    try { localStorage.removeItem(getRoomSaveKey(c)); } catch {}
+    if (CLOUD?.isEnabled() && c) CLOUD.deleteRoom(c);
+    if (!code || code === activeRoomCode) {
+      state = createInitialState();
+      lastSavedSig = '';
+    }
+  }
+  function exportSaveJSON() { saveGame(false); return localStorage.getItem(getRoomSaveKey(activeRoomCode)) || '{}'; }
   function importSaveJSON(str) {
     try {
       const p = JSON.parse(str);
       if (typeof p.money !== 'number') return false;
-      localStorage.setItem(SAVE_KEY, JSON.stringify(p));
-      loadGame(); broadcastStateNow(true); return true;
+      p.saveVersion = (state.saveVersion || 0) + 1;
+      p.savedAt = Date.now();
+      localStorage.setItem(getRoomSaveKey(activeRoomCode), JSON.stringify(p));
+      loadGame(activeRoomCode);
+      state.players[localRole].active = true;
+      if (NET.isConnected()) state.players[partnerRole()].active = true;
+      broadcastStateNow(true);
+      return true;
     } catch { return false; }
   }
 
   // ================= INIT & LOOP =================
-  function init(role, cbs) {
-    localRole = role;
-    uiCbs = { ...uiCbs, ...cbs };
-    if (role === 'host') {
-      loadGame();
-      remoteTarget = { x: 490, y: 132, dir: 0, walking: false }; remoteHasSynced = false;
-    } else {
-      state = createInitialState();
-      state.players.guest.active = true;
-      remoteTarget = { x: 340, y: 132, dir: 0, walking: false }; remoteHasSynced = false; guestActionSeq = 0;
+  function init(charRole, roomCode, cbs) {
+    // Support legacy (role, cbs) signature gracefully too
+    if (typeof roomCode === 'object' && roomCode !== null) { cbs = roomCode; roomCode = NET.getRoomCode() || '4829'; }
+    localRole = charRole === 'guest' ? 'guest' : 'host';
+    activeRoomCode = roomCode || NET.getRoomCode() || '4829';
+    uiCbs = { ...uiCbs, ...(cbs || {}) };
+    lastSavedSig = '';
+    pendingAssignedRole = null;
+
+    loadGame(activeRoomCode);
+    ensureStaffNpcs();
+    state.players.host.active = localRole === 'host' || NET.isConnected();
+    state.players.guest.active = localRole === 'guest' || NET.isConnected();
+    if (CLOUD?.isEnabled() && activeRoomCode) {
+      CLOUD.fetchRoom(activeRoomCode).then((cloudSave) => {
+        if (!cloudSave || !isLeader()) return;
+        const curObj = buildSaveObject(false);
+        if (!state.isOpen && state.customers.length === 0 && isNewerSave(cloudSave, curObj)) {
+          applySaveObject(cloudSave);
+          ensureStaffNpcs();
+          state.players[localRole].active = true;
+          if (NET.isConnected()) state.players[partnerRole()].active = true;
+          saveGame(false, false, false);
+          broadcastStateNow(true);
+          notify(`☁️ Oda ${activeRoomCode} bulut kaydı yüklendi!`, 'success');
+          hudDirty = true;
+        }
+      });
     }
+    const pr = partnerRole();
+    remoteTarget = { x: state.players[pr].x, y: state.players[pr].y, dir: 0, walking: false };
+    remoteHasSynced = false;
+    guestActionSeq = 0;
 
     if (!listenersBound) {
       listenersBound = true;
       window.addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT') keys[e.code] = true; });
       window.addEventListener('keyup', (e) => { keys[e.code] = false; });
       window.addEventListener('blur', () => { keys = {}; walkTarget = null; });
+      window.addEventListener('pagehide', () => saveGame(false, true, true));
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+        if (document.visibilityState === 'hidden') {
+          saveGame(false);
+        } else {
           lastFrame = performance.now();
-          if (localRole === 'host' && NET.isConnected()) broadcastStateNow(false, true);
+          if (isLeader() && NET.isConnected()) broadcastStateNow(false, true);
         }
       });
     }
 
     NET.setCallbacks({
       onConnected: (m) => {
-        if (m === 'host') {
-          state.players.guest.active = true;
-          addLog('🌸 Doğa mutfağa bağlandı!');
-          notify('Doğa odaya katıldı! ❤️', 'success');
+        const pName = partnerRole() === 'host' ? 'Fatih' : 'Doğa';
+        state.players[partnerRole()].active = true;
+        if (m === 'leader') {
+          addLog(`❤️ ${pName} Oda ${activeRoomCode}'e katıldı!`);
+          notify(`${pName} odaya katıldı! ❤️`, 'success');
           AUDIO.playLevelUp();
           lastSentLogVersion = 0;
           broadcastStateNow(true);
           const me = getLocalPlayer();
           NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
-          if (m === 'host') NET.sendMusic(AUDIO.isMusicEnabled(), 'host');
+          NET.sendMusic(AUDIO.isMusicEnabled(), localRole);
         } else {
-          notify('Fatih\'in dükkanına bağlandın! ❤️', 'success');
+          notify(`Oda ${activeRoomCode}'e bağlandın! ❤️`, 'success');
           AUDIO.playLevelUp();
-          NET.sendAction({ type: 'request_sync' });
+          NET.sendAction({ type: 'request_sync', _actor: localRole, localSave: readRoomSave(activeRoomCode) });
+          const me = getLocalPlayer();
+          NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
         }
         hudDirty = true;
       },
       onDisconnected: () => {
-        if (localRole === 'host') state.players.guest.active = false;
-        notify('Multiplayer bağlantısı kesildi.', 'danger');
+        state.players[partnerRole()].active = false;
+        saveGame(false);
+        notify('Ortak odadan ayrıldı (ilerleme korundu).', 'info');
+        hudDirty = true;
+      },
+      onBecameLeader: () => {
+        state.players[partnerRole()].active = false;
+        saveGame(true);
+        notify(`👑 Oda ${activeRoomCode} liderliği sana geçti — kesintisiz devam!`, 'success');
         hudDirty = true;
       },
       onRemotePos: (msg) => {
         remoteTarget = { x: msg.x, y: msg.y, dir: msg.d || 0, walking: !!msg.w };
         lastRemotePosAt = performance.now();
-        const remote = state.players[localRole === 'host' ? 'guest' : 'host'];
+        const prKey = partnerRole();
+        const remote = state.players[prKey];
         if (remote && !remoteHasSynced) {
           remoteHasSynced = true;
           remote.x = msg.x; remote.y = msg.y; remote.dir = msg.d || 0;
         }
-        if (localRole === 'host') {
-          state.players.guest.active = true;
-          if ('a' in msg) state.players.guest.activity = msg.a || null;
-        } else {
-          state.players.host.hand = msg.h;
-          if ('a' in msg) state.players.host.activity = msg.a || null;
+        if (remote) {
+          remote.active = true;
+          if (!isLeader()) remote.hand = msg.h;
+          if ('a' in msg) remote.activity = msg.a || null;
         }
       },
-      onStateSync: (s) => { if (localRole === 'guest') applyRemoteState(s); },
-      onGuestAction: (a) => { if (localRole === 'host') executeAction(a, 'guest'); },
+      onStateSync: (s) => { if (!isLeader()) applyRemoteState(s); },
+      onPeerAction: (a) => { if (isLeader()) executeAction(a, a._actor || partnerRole()); },
       onEmote: (who, e) => RENDERER.spawnEmote(who, e),
       onFx: (fx) => {
         if (fx.kind === 'float') RENDERER.spawnFloat(fx.x, fx.y, fx.text, fx.color);
@@ -284,17 +410,16 @@ window.DOGALAND_ENGINE = (() => {
     });
 
     if (NET.isConnected()) {
-      if (role === 'host') {
-        state.players.guest.active = true;
-        addLog('🌸 Doğa mutfağa bağlandı!');
+      state.players[partnerRole()].active = true;
+      if (isLeader()) {
         lastSentLogVersion = 0;
         broadcastStateNow(true);
         const me = getLocalPlayer();
-        NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true);
+        NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
       } else {
-        NET.sendAction({ type: 'request_sync' });
+        NET.sendAction({ type: 'request_sync', _actor: localRole, localSave: readRoomSave(activeRoomCode) });
         const me = getLocalPlayer();
-        NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true);
+        NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
       }
     }
 
@@ -306,15 +431,25 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function applyRemoteState(s) {
-    const gx = state.players.guest.x, gy = state.players.guest.y;
-    const gw = state.players.guest.walking, gd = state.players.guest.dir;
-    const prevHand = state.players.guest.hand;
-    const prevHandQ = state.players.guest.handQuality;
-    const prevHandFrom = state.players.guest.handFrom;
-    const prevEnergy = state.players.guest.energy;
+    if (s.assignedRole && (s.assignedRole === 'host' || s.assignedRole === 'guest') && s.assignedRole !== localRole) {
+      localRole = s.assignedRole;
+      notify(`👩‍🍳 Otomatik şef eşleşmesi: ${localRole === 'host' ? 'Fatih' : 'Doğa'} olarak devam ediyorsun.`, 'info');
+    }
+    const myPl = state.players[localRole];
+    const lx = myPl.x, ly = myPl.y, lw = myPl.walking, ld = myPl.dir;
+    const prevHand = myPl.hand, prevHandQ = myPl.handQuality, prevHandFrom = myPl.handFrom, prevEnergy = myPl.energy;
     const wasDayEnded = state.dayEnded;
 
-    // Preserve visual customer positions for buttery 60fps interpolation (zero 250ms teleport stutter)
+    const prevNpcPos = new Map();
+    for (const on of state.staffNpcs || []) prevNpcPos.set(on.id, { x: on.x, y: on.y });
+    const nextStaffNpcs = (s.staffNpcs || []).map((nn) => {
+      const prev = prevNpcPos.get(nn.id);
+      if (prev && Math.hypot(nn.x - prev.x, nn.y - prev.y) < 180) {
+        return { ...nn, _authX: nn.x, _authY: nn.y, x: prev.x, y: prev.y };
+      }
+      return { ...nn, _authX: nn.x, _authY: nn.y };
+    });
+
     const prevCustPos = new Map();
     for (const oc of state.customers || []) prevCustPos.set(oc.id, { x: oc.x, y: oc.y });
     const nextCustomers = (s.customers || []).map((nc) => {
@@ -331,33 +466,36 @@ window.DOGALAND_ENGINE = (() => {
       money: s.money, totalEarned: s.totalEarned, rating: s.rating, reviews: s.reviews,
       venueTier: s.venueTier, unlockedRecipes: s.unlockedRecipes, upgrades: s.upgrades,
       branches: s.branches, passItems: s.passItems, tables: s.tables, customers: nextCustomers,
-      onlineOrders: s.onlineOrders, spills: s.spills || [], dailySpecial: s.dailySpecial,
+      onlineOrders: s.onlineOrders, spills: s.spills || [], staffNpcs: nextStaffNpcs, dailySpecial: s.dailySpecial,
       combo: s.combo || 0, activeEvent: s.activeEvent, dailyStats: s.dailyStats,
+      saveVersion: s.saveVersion || state.saveVersion || 1,
+      savedAt: s.savedAt || Date.now(),
     });
     if (Array.isArray(s.logs)) state.logs = s.logs;
+
+    // Apply both players from authoritative state
     state.players.host.hand = s.hostHand;
     state.players.host.handQuality = s.hostHandQuality ?? 90;
     state.players.host.handFrom = s.hostHandFrom ?? null;
     if (typeof s.hostEnergy === 'number') state.players.host.energy = s.hostEnergy;
+    state.players.guest.hand = s.guestHand;
+    state.players.guest.handQuality = s.guestHandQuality ?? 90;
+    state.players.guest.handFrom = s.guestHandFrom ?? null;
+    if (typeof s.guestEnergy === 'number') state.players.guest.energy = s.guestEnergy;
 
-    // Sequence-checked reconciliation: never overwrite Guest's fresh optimistic prediction with an older in-flight Host packet
+    // Keep local Peer's optimistic prediction if Leader hasn't acked our latest seq yet
     const ackSeq = typeof s.ackSeq === 'number' ? s.ackSeq : guestActionSeq;
     const keepPrediction = ackSeq < guestActionSeq && (performance.now() - guestLastActionAt) < 1600 && !s.dayEnded;
+    const meNow = state.players[localRole];
     if (keepPrediction) {
-      state.players.guest.hand = prevHand;
-      state.players.guest.handQuality = prevHandQ;
-      state.players.guest.handFrom = prevHandFrom;
-      state.players.guest.energy = prevEnergy;
-    } else {
-      state.players.guest.hand = s.guestHand;
-      state.players.guest.handQuality = s.guestHandQuality ?? 90;
-      state.players.guest.handFrom = s.guestHandFrom ?? null;
-      if (typeof s.guestEnergy === 'number') state.players.guest.energy = s.guestEnergy;
+      meNow.hand = prevHand; meNow.handQuality = prevHandQ; meNow.handFrom = prevHandFrom; meNow.energy = prevEnergy;
     }
-
+    meNow.x = lx; meNow.y = ly; meNow.walking = lw; meNow.dir = ld;
+    state.players.host.active = true;
     state.players.guest.active = true;
-    state.players.guest.x = gx; state.players.guest.y = gy;
-    state.players.guest.walking = gw; state.players.guest.dir = gd;
+
+    // Persist latest room progress on Peer's browser too so Peer can resume solo anytime!
+    saveGame(false);
 
     if (s.dayEnded && !wasDayEnded) uiCbs.onDayEnd?.(state);
     if (!s.dayEnded && wasDayEnded) uiCbs.onDayStarted?.(state);
@@ -366,15 +504,31 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function broadcastStateNow(includeLogs = false, priority = true) {
-    if (localRole !== 'host' || !NET.isConnected()) return;
+    if (!isLeader() || !NET.isConnected()) return;
     const sendLogs = includeLogs || logVersion !== lastSentLogVersion;
     const payload = {
       ackSeq: lastGuestAckSeq,
+      saveVersion: state.saveVersion || 1,
+      savedAt: state.savedAt || Date.now(),
+      assignedRole: pendingAssignedRole,
       day: state.day, clockMinutes: Math.round(state.clockMinutes * 10) / 10, isOpen: state.isOpen, dayEnded: state.dayEnded, paused: !!state.paused, pausedBy: state.pausedBy || null,
       money: state.money, totalEarned: state.totalEarned, rating: state.rating, reviews: state.reviews,
       venueTier: state.venueTier, unlockedRecipes: state.unlockedRecipes, upgrades: state.upgrades,
-      branches: state.branches, passItems: state.passItems, tables: state.tables, customers: state.customers,
-      onlineOrders: state.onlineOrders, spills: state.spills, dailySpecial: state.dailySpecial,
+      branches: state.branches, passItems: state.passItems, tables: state.tables,
+      customers: state.customers.map((c) => ({
+        id: c.id, name: c.name, partySize: c.partySize || 1, companions: c.companions || [],
+        appearance: c.appearance, isVip: c.isVip, isCritic: c.isCritic, prefersBar: c.prefersBar,
+        tableId: c.tableId, x: Math.round(c.x), y: Math.round(c.y), targetX: Math.round(c.targetX || 0), targetY: Math.round(c.targetY || 0),
+        state: c.state, orderItems: c.orderItems, patience: Math.round(c.patience * 10) / 10, maxPatience: c.maxPatience,
+        billTotal: c.billTotal,
+      })),
+      onlineOrders: state.onlineOrders, spills: state.spills,
+      staffNpcs: (state.staffNpcs || []).map((n) => ({
+        id: n.id, kind: n.kind, name: n.name, x: Math.round(n.x), y: Math.round(n.y),
+        homeX: n.homeX, homeY: n.homeY, dir: n.dir, walking: !!n.walking, hand: n.hand || null,
+        state: n.state, bubble: n.bubble || null,
+      })),
+      dailySpecial: state.dailySpecial,
       combo: state.combo, activeEvent: state.activeEvent, dailyStats: state.dailyStats,
       hostHand: state.players.host.hand, hostHandQuality: state.players.host.handQuality, hostHandFrom: state.players.host.handFrom,
       guestHand: state.players.guest.hand, guestHandQuality: state.players.guest.handQuality, guestHandFrom: state.players.guest.handFrom,
@@ -403,7 +557,12 @@ window.DOGALAND_ENGINE = (() => {
     updateRemoteInterp(dt);
     computeNearestTarget();
 
-    if (localRole === 'host') {
+    saveAccum += dt;
+    if (saveAccum >= 5.0) {
+      saveAccum = 0;
+      saveGame(false);
+    }
+    if (isLeader()) {
       updateSimulation(dt);
       stateSyncAccum += dt;
       const syncRate = state.isOpen ? 0.18 : 0.75;
@@ -428,6 +587,12 @@ window.DOGALAND_ENGINE = (() => {
         }
         if (!state.paused && ['in_queue', 'waiting_order', 'waiting_food', 'waiting_bill'].includes(c.state)) {
           c.patience = Math.max(0, c.patience - dt);
+        }
+      }
+      for (const n of state.staffNpcs || []) {
+        if (typeof n._authX === 'number') {
+          n.x += (n._authX - n.x) * cf;
+          n.y += (n._authY - n.y) * cf;
         }
       }
     }
@@ -601,22 +766,303 @@ window.DOGALAND_ENGINE = (() => {
       }
     }
 
+    ensureStaffNpcs();
+    updateStaffNpcs(dt);
+    updateCustomers(dt);
+    updateOnlineOrders(dt);
+  }
+
+  // ================= LIVING HUMAN STAFF & MOTHER HELPERS (v5.0) =================
+  function ensureStaffNpcs() {
+    if (!Array.isArray(state.staffNpcs)) state.staffNpcs = [];
+    const want = [];
     if (state.upgrades.includes('busboy_staff')) {
-      busboyTimer += dt;
-      if (busboyTimer >= 4.2) {
-        busboyTimer = 0;
-        if (state.spills.length > 0) {
-          state.spills.shift();
-          addLog('🧹 Komi yerdeki döküntüyü paspasladı.');
-        } else {
-          const dirty = state.tables.find((t) => t.status === 'dirty');
-          if (dirty) { dirty.status = 'empty'; addLog(`🧹 Komi Masa ${dirty.id}'i temizledi.`); }
+      want.push({ id: 'cleaner', kind: 'cleaner', name: 'Temizlikçi', homeX: 118, homeY: 142 });
+    }
+    if (state.upgrades.includes('waiter_staff')) {
+      want.push({ id: 'waiter', kind: 'waiter', name: 'Garson', homeX: 355, homeY: 226 });
+    }
+    if (state.upgrades.includes('cashier_staff')) {
+      want.push({ id: 'cashier', kind: 'cashier', name: 'Kasiyer', homeX: 474, homeY: 146 });
+    }
+    // FREE & AUTOMATIC at Tier 2+: Gülsemin Hanım & Nurten Hanım (both unlock together!)
+    if (state.venueTier >= 2) {
+      want.push({ id: 'mom_gulsemin', kind: 'mom_gulsemin', name: 'Gülsemin Hn.', homeX: 90, homeY: 114 });
+      want.push({ id: 'mom_nurten', kind: 'mom_nurten', name: 'Nurten Hn.', homeX: 170, homeY: 114 });
+    }
+    const wantIds = new Set(want.map((w) => w.id));
+    state.staffNpcs = state.staffNpcs.filter((n) => wantIds.has(n.id));
+    for (const w of want) {
+      if (!state.staffNpcs.some((n) => n.id === w.id)) {
+        state.staffNpcs.push({
+          id: w.id, kind: w.kind, name: w.name,
+          x: w.homeX, y: w.homeY, homeX: w.homeX, homeY: w.homeY,
+          dir: 1, walking: false, hand: null, state: 'idle',
+          targetId: null, targetX: w.homeX, targetY: w.homeY,
+          timer: 1.5 + Math.random() * 2.5, bubble: null,
+        });
+      }
+    }
+  }
+
+  function moveNpcToward(npc, tx, ty, spd, dt) {
+    const dx = tx - npc.x, dy = ty - npc.y;
+    const d = Math.hypot(dx, dy);
+    if (d <= 8) {
+      npc.x = tx; npc.y = ty; npc.walking = false;
+      return true;
+    }
+    const step = Math.min(d, spd * dt);
+    npc.x += (dx / d) * step;
+    npc.y += (dy / d) * step;
+    if (Math.abs(dx) > 1.5) npc.dir = dx > 0 ? 1 : -1;
+    npc.walking = true;
+    return false;
+  }
+
+  function pickNeededMomPrep(preferIdx, selfNpc) {
+    const prepPool = ['sliced_sucuk', 'chopped_veg', 'cut_fries', 'sliced_mushroom'];
+    const isBusyOrOnPass = (ingId) =>
+      state.passItems.some((pi) => (typeof pi === 'string' ? pi : pi.item) === ingId) ||
+      (state.staffNpcs || []).some((o) => o !== selfNpc && (o.targetId === ingId || o.hand === ingId));
+    for (const c of state.customers) {
+      if (c.state !== 'waiting_food') continue;
+      for (const it of c.orderItems || []) {
+        if (it.served) continue;
+        const r = DATA.getRecipe(it.recipeId);
+        if (!r || !r.ingredients) continue;
+        for (const ingId of r.ingredients) {
+          if (prepPool.includes(ingId) && !isBusyOrOnPass(ingId)) {
+            return ingId;
+          }
         }
       }
     }
+    const favs = ['sliced_sucuk', 'chopped_veg', 'cut_fries', 'sliced_mushroom'];
+    const pick = favs[preferIdx % favs.length];
+    if (!isBusyOrOnPass(pick)) return pick;
+    return favs.find((id) => !isBusyOrOnPass(id)) || null;
+  }
 
-    updateCustomers(dt);
-    updateOnlineOrders(dt);
+  function updateStaffNpcs(dt) {
+    for (const npc of state.staffNpcs || []) {
+      if (npc.kind === 'cleaner') {
+        if (npc.state === 'idle') {
+          npc.bubble = null;
+          if (state.spills.length > 0) {
+            const sp = state.spills[0];
+            npc.state = 'to_spill'; npc.targetId = sp.id; npc.targetX = sp.x; npc.targetY = sp.y;
+            npc.bubble = '🧹 Paspas';
+          } else {
+            const dirty = state.tables.find((t) => t.status === 'dirty');
+            if (dirty) {
+              const l = DATA.TABLE_LAYOUT.find((x) => x.id === dirty.id);
+              npc.state = 'to_dirty'; npc.targetId = dirty.id;
+              npc.targetX = l.isBarSeat ? l.x + 28 : l.x + 52;
+              npc.targetY = l.isBarSeat ? l.y + 34 : l.y + 62;
+              npc.bubble = '🍽️ Topluyor';
+            } else {
+              moveNpcToward(npc, npc.homeX, npc.homeY, 130, dt);
+            }
+          }
+        } else if (npc.state === 'to_spill') {
+          const sp = state.spills.find((s) => s.id === npc.targetId);
+          if (!sp) { npc.state = 'idle'; continue; }
+          if (moveNpcToward(npc, sp.x, sp.y, 175, dt)) {
+            const idx = state.spills.findIndex((s) => s.id === sp.id);
+            if (idx !== -1) {
+              state.spills.splice(idx, 1);
+              state.money += 45; state.totalEarned += 45; state.dailyStats.bonusIncome += 45;
+              emitSfx('playMop');
+              emitFloat(sp.x, sp.y - 16, '🧹 Tertemiz! +₺45', '#38bdf8');
+              addLog('🧹 Temizlik görevlisi yerdeki döküntüyü paspasladı (+₺45).');
+            }
+            npc.state = 'idle'; npc.bubble = null;
+          }
+        } else if (npc.state === 'to_dirty') {
+          const tbl = state.tables.find((t) => t.id === npc.targetId && t.status === 'dirty');
+          if (!tbl) { npc.state = 'idle'; continue; }
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 175, dt)) {
+            tbl.status = 'empty';
+            npc.hand = 'dirty_plate';
+            npc.state = 'to_sink'; npc.bubble = '🫧 Lavaboya';
+            emitSfx('playChop');
+          }
+        } else if (npc.state === 'to_sink') {
+          if (moveNpcToward(npc, 65, 146, 175, dt)) {
+            npc.hand = null;
+            npc.state = 'idle'; npc.bubble = null;
+            emitSfx('playPour');
+            emitFloat(65, 132, '🫧 Yıkandı!', '#4cc9f0');
+          }
+        }
+      } else if (npc.kind === 'waiter') {
+        if (npc.state === 'idle') {
+          npc.bubble = null;
+          const orderCust = state.customers.find((c) => c.state === 'waiting_order' && c.tableId);
+          if (orderCust) {
+            const l = DATA.TABLE_LAYOUT.find((x) => x.id === orderCust.tableId);
+            npc.state = 'to_order'; npc.targetId = orderCust.id;
+            npc.targetX = l.isBarSeat ? l.x + 28 : l.x + 52;
+            npc.targetY = l.isBarSeat ? l.y + 34 : l.y + 66;
+            npc.bubble = '📖 Menü';
+            continue;
+          }
+          let pickIdx = -1, serveCust = null;
+          for (let i = 0; i < state.passItems.length; i++) {
+            const pi = state.passItems[i];
+            const itemId = typeof pi === 'string' ? pi : pi.item;
+            const c = state.customers.find((x) => x.state === 'waiting_food' && x.orderItems.some((it) => !it.served && it.recipeId === itemId));
+            if (c) { pickIdx = i; serveCust = c; break; }
+          }
+          if (pickIdx !== -1 && serveCust) {
+            npc.state = 'to_pass'; npc.targetId = serveCust.id;
+            npc.bubble = '🍽️ Servise';
+            continue;
+          }
+          moveNpcToward(npc, npc.homeX, npc.homeY, 130, dt);
+        } else if (npc.state === 'to_order') {
+          const c = state.customers.find((x) => x.id === npc.targetId && x.state === 'waiting_order');
+          if (!c) { npc.state = 'idle'; continue; }
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 185, dt)) {
+            c.state = 'waiting_food';
+            c.patience = Math.min(c.maxPatience, c.patience + 22);
+            emitSfx('playOrderBell');
+            emitFloat(c.x, c.y - 28, '🧾 Garson Sipariş Aldı!', '#4cc9f0');
+            addLog(`🧾 Garson, Masa ${c.tableId} siparişini mutfağa iletti!`);
+            npc.state = 'idle'; npc.bubble = null;
+          }
+        } else if (npc.state === 'to_pass') {
+          if (moveNpcToward(npc, 258, 146, 185, dt)) {
+            const c = state.customers.find((x) => x.id === npc.targetId && x.state === 'waiting_food');
+            const idx = c ? state.passItems.findIndex((pi) => {
+              const id = typeof pi === 'string' ? pi : pi.item;
+              return c.orderItems.some((it) => !it.served && it.recipeId === id);
+            }) : -1;
+            if (!c || idx === -1) { npc.state = 'idle'; continue; }
+            const picked = state.passItems.splice(idx, 1)[0];
+            npc.hand = typeof picked === 'string' ? picked : picked.item;
+            npc.handQuality = typeof picked === 'string' ? 90 : (picked.quality || 90);
+            const l = DATA.TABLE_LAYOUT.find((x) => x.id === c.tableId);
+            npc.targetX = l.isBarSeat ? l.x + 28 : l.x + 52;
+            npc.targetY = l.isBarSeat ? l.y + 34 : l.y + 66;
+            npc.state = 'to_serve'; npc.bubble = '🍽️ Götürüyor';
+          }
+        } else if (npc.state === 'to_serve') {
+          if (!npc.hand) { npc.state = 'idle'; npc.bubble = null; continue; }
+          let c = state.customers.find((x) => x.id === npc.targetId && x.state === 'waiting_food' && x.orderItems.some((it) => !it.served && it.recipeId === npc.hand));
+          if (!c) {
+            // Re-route to another table needing this dish, or return safely to pass counter!
+            const alt = state.customers.find((x) => x.state === 'waiting_food' && x.tableId && x.orderItems.some((it) => !it.served && it.recipeId === npc.hand));
+            if (alt) {
+              const al = DATA.TABLE_LAYOUT.find((x) => x.id === alt.tableId);
+              npc.targetId = alt.id;
+              npc.targetX = al.isBarSeat ? al.x + 28 : al.x + 52;
+              npc.targetY = al.isBarSeat ? al.y + 34 : al.y + 66;
+              c = alt;
+            } else {
+              if (state.passItems.length < 6) {
+                state.passItems.push({ item: npc.hand, quality: npc.handQuality || 90, by: 'waiter' });
+              }
+              npc.hand = null; npc.state = 'idle'; npc.bubble = null;
+              continue;
+            }
+          }
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 185, dt)) {
+            const match = c.orderItems.find((it) => !it.served && it.recipeId === npc.hand);
+            if (match) {
+              match.served = true;
+              c.qualitySum += npc.handQuality || 90;
+              emitSfx('playDing');
+              emitFloat(c.x, c.y - 26, '🧾 Afiyet olsun!', '#fde68a');
+              if (c.orderItems.every((it) => it.served)) { c.state = 'eating'; c.eatTimer = 7.0; }
+              hudDirty = true;
+            } else if (state.passItems.length < 6) {
+              state.passItems.push({ item: npc.hand, quality: npc.handQuality || 90, by: 'waiter' });
+            }
+            npc.hand = null; npc.state = 'idle'; npc.bubble = null;
+          }
+        }
+      } else if (npc.kind === 'cashier') {
+        moveNpcToward(npc, npc.homeX, npc.homeY, 140, dt);
+        npc.timer -= dt;
+        if (npc.timer <= 0) {
+          npc.timer = 1.8;
+          npc.bubble = null;
+          const billCust = state.customers.find((c) => c.state === 'waiting_bill');
+          if (billCust) {
+            npc.bubble = '💳 Hesap!';
+            executeAction({ type: 'collect_bill', customerId: billCust.id }, 'cashier');
+            continue;
+          }
+          const qCust = state.customers.find((c) => c.state === 'in_queue');
+          if (qCust) {
+            const hasSeat = state.tables.some((t) => {
+              const l = DATA.TABLE_LAYOUT.find((x) => x.id === t.id);
+              return l && l.minTier <= state.venueTier && t.status === 'empty' && ((qCust.partySize || 1) < 2 || !l.isBarSeat);
+            });
+            if (hasSeat) {
+              npc.bubble = '🪑 Hoş geldiniz!';
+              executeAction({ type: 'seat_customer', customerId: qCust.id }, 'cashier');
+            }
+          }
+        }
+      } else if (npc.kind === 'mom_gulsemin' || npc.kind === 'mom_nurten') {
+        const isGulsemin = npc.kind === 'mom_gulsemin';
+        if (npc.state === 'idle') {
+          npc.bubble = null;
+          moveNpcToward(npc, npc.homeX, npc.homeY, 115, dt);
+          npc.timer -= dt;
+          if (npc.timer <= 0) {
+            npc.timer = 9.5 + Math.random() * 4.5;
+            const momCount = state.passItems.filter((pi) => pi && pi.by === 'mom').length;
+            if (momCount < 2 && state.passItems.length < 5) {
+              const nextIng = pickNeededMomPrep(isGulsemin ? 0 : 1, npc);
+              if (nextIng) {
+                npc.targetId = nextIng;
+                npc.state = 'to_fridge';
+                npc.bubble = '❄️ Dolaptan';
+              }
+            }
+          }
+        } else if (npc.state === 'to_fridge') {
+          if (moveNpcToward(npc, isGulsemin ? 64 : 84, 108, 125, dt)) {
+            npc.state = 'to_prep';
+            npc.bubble = '🔪 Doğruyor';
+          }
+        } else if (npc.state === 'to_prep') {
+          if (moveNpcToward(npc, isGulsemin ? 154 : 188, 108, 125, dt)) {
+            npc.state = 'chopping';
+            npc.timer = 2.0;
+          }
+        } else if (npc.state === 'chopping') {
+          npc.walking = false;
+          npc.timer -= dt;
+          if (npc.timer <= 0) {
+            npc.hand = npc.targetId || (isGulsemin ? 'sliced_sucuk' : 'chopped_veg');
+            npc.state = 'to_pass';
+            npc.bubble = '❤️ Tezgaha';
+          }
+        } else if (npc.state === 'to_pass') {
+          if (moveNpcToward(npc, isGulsemin ? 225 : 275, 146, 130, dt)) {
+            const momCountNow = state.passItems.filter((pi) => pi && pi.by === 'mom').length;
+            if (npc.hand && momCountNow < 2 && state.passItems.length < 6) {
+              state.passItems.push({ item: npc.hand, quality: 96, by: 'mom' });
+              const meta = DATA.getItemMeta(npc.hand);
+              const quote = isGulsemin
+                ? `💐 ${meta ? meta.name : 'Malzeme'} doğradım canım!`
+                : `💐 ${meta ? meta.name : 'Malzeme'} tezgahda kuzum!`;
+              emitFloat(npc.x, npc.y - 34, quote, '#f9a8d4');
+              addLog(`💐 ${npc.name} mutfak için ${meta ? meta.emoji + ' ' + meta.name : 'malzeme'} doğrayıp ortak tezgaha bıraktı!`);
+              hudDirty = true;
+            }
+            npc.hand = null;
+            npc.state = 'idle';
+            npc.bubble = null;
+          }
+        }
+      }
+    }
   }
 
   function trySpawnCustomerToQueue() {
@@ -648,26 +1094,54 @@ window.DOGALAND_ENGINE = (() => {
       }
     }
 
-    const itemCount = state.venueTier >= 2 && Math.random() < 0.45 ? 2 : 1;
-    const orderItems = [];
-    for (let i = 0; i < itemCount; i++) {
-      orderItems.push({ recipeId: weighted[Math.floor(Math.random() * weighted.length)].id, served: false });
-    }
-
     const criticChance = state.day >= 2 ? 0.05 + (state.venueTier >= 4 ? 0.06 : 0) + (state.upgrades.includes('acoustic_music') ? 0.04 : 0) : 0;
     const hasCriticAlready = state.customers.some((c) => c.isCritic);
     const isCritic = !hasCriticAlready && Math.random() < criticChance;
     const vipChance = 0.09 + (state.venueTier >= 4 ? 0.14 : 0) + (state.upgrades.includes('acoustic_music') ? 0.1 : 0);
     const isVip = !isCritic && Math.random() < vipChance;
+
+    // Party Size: Tier 1 = 1 person, Tier 2 = Couples (1-2), Tier 3+ = Groups (1-4)!
+    let partySize = 1;
+    if (!isCritic) {
+      if (state.venueTier === 2) {
+        partySize = Math.random() < 0.58 ? 2 : 1;
+      } else if (state.venueTier >= 3) {
+        const rParty = Math.random();
+        partySize = rParty < 0.24 ? 1 : rParty < 0.62 ? 2 : rParty < 0.88 ? 3 : 4;
+      }
+    }
+
+    // Logical per-person ordering: 1 item per seated person (never 1 person ordering both tea & coffee!)
+    const orderItems = [];
+    for (let i = 0; i < partySize; i++) {
+      orderItems.push({ recipeId: weighted[Math.floor(Math.random() * weighted.length)].id, served: false });
+    }
+
+    const prefersBar = partySize === 1 && (isMidnightBar || orderItems.every((it) => DATA.getRecipe(it.recipeId)?.requiresBar));
     const hasDecor = state.upgrades.includes('cozy_decor');
-    const maxPatience = (isCritic ? 88 : isVip ? 90 : 108) * (hasDecor ? 1.2 : 1);
+    const maxPatience = (isCritic ? 88 : isVip ? 90 : 108) * (hasDecor ? 1.2 : 1) * (1 + (partySize - 1) * 0.14);
 
     const slotIdx = queueList.length;
-    const prefersBar = isMidnightBar || orderItems.every((it) => DATA.getRecipe(it.recipeId)?.requiresBar);
+    const leadName = DATA.CUSTOMER_NAMES[Math.floor(Math.random() * DATA.CUSTOMER_NAMES.length)];
+    const partnerName = DATA.CUSTOMER_NAMES.find((n) => n !== leadName && Math.random() < 0.2) || 'Ece';
+    const displayName = isCritic
+      ? 'Gurme Eleştirmen'
+      : partySize === 1 ? leadName
+      : partySize === 2 ? `${leadName} & ${partnerName}`
+      : `${leadName} (+${partySize - 1})`;
+
+    const leadApp = DATA.CUSTOMER_APPEARANCES[Math.floor(Math.random() * DATA.CUSTOMER_APPEARANCES.length)];
+    const companions = [];
+    for (let i = 1; i < partySize; i++) {
+      companions.push(DATA.CUSTOMER_APPEARANCES[(Math.floor(Math.random() * DATA.CUSTOMER_APPEARANCES.length) + i) % DATA.CUSTOMER_APPEARANCES.length]);
+    }
+
     const cust = {
       id: 'c_' + nextId++,
-      name: isCritic ? 'Gurme Eleştirmen' : DATA.CUSTOMER_NAMES[Math.floor(Math.random() * DATA.CUSTOMER_NAMES.length)],
-      appearance: DATA.CUSTOMER_APPEARANCES[Math.floor(Math.random() * DATA.CUSTOMER_APPEARANCES.length)],
+      name: displayName,
+      partySize,
+      companions,
+      appearance: leadApp,
       isVip,
       isCritic,
       prefersBar,
@@ -791,7 +1265,7 @@ window.DOGALAND_ENGINE = (() => {
     state.tables.forEach((t) => { t.status = 'empty'; t.customerId = null; });
     state.players.host.hand = null; state.players.host.handFrom = null;
     state.players.guest.hand = null; state.players.guest.handFrom = null;
-    saveGame(); broadcastStateNow(true); emitSfx('playLevelUp');
+    saveGame(true, true); broadcastStateNow(true); emitSfx('playLevelUp');
     uiCbs.onDayEnd?.(state);
   }
 
@@ -814,19 +1288,19 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function predictGuestAction(action) {
-    const p = state.players.guest;
+    const p = state.players[localRole];
     if (!p) return;
     switch (action.type) {
       case 'take_ingredient': {
         const ing = DATA.getIngredient(action.ingId);
         if (ing && state.money >= ing.cost) {
-          p.hand = ing.id; p.handQuality = 90; p.handFrom = 'guest';
+          p.hand = ing.id; p.handQuality = 90; p.handFrom = localRole;
           hudDirty = true;
         }
         break;
       }
       case 'set_hand':
-        p.hand = action.item; p.handQuality = 95; p.handFrom = 'guest';
+        p.hand = action.item; p.handQuality = 95; p.handFrom = localRole;
         hudDirty = true;
         break;
       case 'trash_hand':
@@ -837,7 +1311,7 @@ window.DOGALAND_ENGINE = (() => {
       case 'finish_dish': {
         const r = DATA.getRecipe(action.recipeId);
         if (r && state.money >= (action.cost || 0)) {
-          p.hand = r.id; p.handQuality = action.quality || 90; p.handFrom = 'guest';
+          p.hand = r.id; p.handQuality = action.quality || 90; p.handFrom = localRole;
           AUDIO.playDing();
           hudDirty = true;
         }
@@ -852,14 +1326,14 @@ window.DOGALAND_ENGINE = (() => {
           p.hand = null; p.handQuality = 90; p.handFrom = null;
           if (info.isDrink) AUDIO.playPour(); else AUDIO.playDing();
           RENDERER.spawnFloat(p.x, p.y - 46, `⚡ +${gained}% Enerji!`, '#4ade80');
-          RENDERER.spawnEmote('guest', info.emote);
+          RENDERER.spawnEmote(localRole, info.emote);
           hudDirty = true;
         }
         break;
       }
       case 'pass_drop':
         if (p.hand && state.passItems.length < 6) {
-          state.passItems.push({ item: p.hand, quality: p.handQuality || 90, by: p.handFrom || 'guest' });
+          state.passItems.push({ item: p.hand, quality: p.handQuality || 90, by: p.handFrom || localRole });
           p.hand = null; p.handFrom = null;
           AUDIO.playDing();
           hudDirty = true;
@@ -868,8 +1342,8 @@ window.DOGALAND_ENGINE = (() => {
       case 'pass_pick':
         if (!p.hand && action.index >= 0 && action.index < state.passItems.length) {
           const picked = state.passItems.splice(action.index, 1)[0];
-          if (typeof picked === 'string') { p.hand = picked; p.handQuality = 90; p.handFrom = 'guest'; }
-          else { p.hand = picked.item; p.handQuality = picked.quality || 90; p.handFrom = picked.by || 'guest'; }
+          if (typeof picked === 'string') { p.hand = picked; p.handQuality = 90; p.handFrom = localRole; }
+          else { p.hand = picked.item; p.handQuality = picked.quality || 90; p.handFrom = picked.by || localRole; }
           AUDIO.playChop();
           hudDirty = true;
         }
@@ -885,7 +1359,7 @@ window.DOGALAND_ENGINE = (() => {
       }
       case 'toggle_pause':
         state.paused = !state.paused;
-        state.pausedBy = state.paused ? 'guest' : null;
+        state.pausedBy = state.paused ? localRole : null;
         AUDIO.playChop();
         hudDirty = true;
         break;
@@ -901,10 +1375,16 @@ window.DOGALAND_ENGINE = (() => {
         break;
       case 'seat_customer': {
         const cust = state.customers.find((c) => c.id === action.customerId && c.state === 'in_queue');
-        const free = state.tables.find((t) => {
+        const candidates = cust ? state.tables.filter((t) => {
           const l = DATA.TABLE_LAYOUT.find((x) => x.id === t.id);
-          return l && l.minTier <= state.venueTier && t.status === 'empty';
+          return l && l.minTier <= state.venueTier && t.status === 'empty' && ((cust.partySize || 1) < 2 || !l.isBarSeat);
+        }) : [];
+        candidates.sort((a, b) => {
+          const la = DATA.TABLE_LAYOUT.find((x) => x.id === a.id);
+          const lb = DATA.TABLE_LAYOUT.find((x) => x.id === b.id);
+          return (!!la.isBarSeat === !!cust.prefersBar ? 0 : 1) - (!!lb.isBarSeat === !!cust.prefersBar ? 0 : 1);
         });
+        const free = candidates[0];
         if (cust && free) {
           const l = DATA.TABLE_LAYOUT.find((x) => x.id === free.id);
           free.status = 'occupied'; free.customerId = cust.id;
@@ -928,7 +1408,7 @@ window.DOGALAND_ENGINE = (() => {
         const tbl = state.tables.find((t) => t.id === action.tableId);
         if (!tbl) break;
         if (tbl.status === 'dirty' && !p.hand) {
-          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = 'guest';
+          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = localRole;
           AUDIO.playChop(); hudDirty = true;
         } else if (tbl.customerId) {
           const c = state.customers.find((x) => x.id === tbl.customerId);
@@ -955,7 +1435,7 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function dispatchAction(action) {
-    if (localRole === 'guest') {
+    if (!isLeader()) {
       if (!NET.isConnected()) {
         notify('Bağlantı yeniden kuruluyor, lütfen bekle...', 'info');
         return;
@@ -963,26 +1443,43 @@ window.DOGALAND_ENGINE = (() => {
       const seq = ++guestActionSeq;
       guestLastActionAt = performance.now();
       predictGuestAction(action);
-      NET.sendAction({ ...action, _seq: seq });
+      NET.sendAction({ ...action, _seq: seq, _actor: localRole });
       return;
     }
     executeAction(action, localRole);
   }
 
   function executeAction(action, actorRole) {
-    if (actorRole === 'guest' && typeof action._seq === 'number' && action._seq > lastGuestAckSeq) {
+    const isRemotePeer = actorRole !== localRole;
+    if (isRemotePeer && typeof action._seq === 'number' && action._seq > lastGuestAckSeq) {
       lastGuestAckSeq = action._seq;
     }
     if (action.type === 'request_sync') {
-      state.players.guest.active = true;
+      if (action._actor && action._actor === localRole) {
+        pendingAssignedRole = partnerRole();
+      } else {
+        pendingAssignedRole = null;
+      }
+      state.players[partnerRole()].active = true;
+      // Smart Newer-Save Sync: if joining partner has a newer room save and shop isn't mid-shift, adopt it!
+      if (action.localSave && !state.isOpen && state.customers.length === 0) {
+        const curObj = buildSaveObject(false);
+        if (isNewerSave(action.localSave, curObj)) {
+          applySaveObject(action.localSave);
+          state.players[localRole].active = true;
+          state.players[partnerRole()].active = true;
+          saveGame(false);
+          emitToast(`💾 Oda ${activeRoomCode} en güncel kaydı otomatik eşitlendi!`, 'success');
+        }
+      }
       lastSentLogVersion = 0;
       broadcastStateNow(true);
       const me = getLocalPlayer();
-      NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true);
+      NET.sendPosition(me.x, me.y, me.dir, me.walking, me.hand, true, me.activity);
       return;
     }
 
-    const p = state.players[actorRole];
+    const p = state.players[actorRole] || (actorRole === 'cashier' ? { name: '💼 Kasiyer', x: 474, y: 146, hand: null } : null);
     if (!p) return;
 
     switch (action.type) {
@@ -997,7 +1494,7 @@ window.DOGALAND_ENGINE = (() => {
         state.paused = !state.paused;
         state.pausedBy = state.paused ? actorRole : null;
         const whoName = actorRole === 'host' ? 'Fatih' : 'Doğa';
-        emitSfx('playChop', actorRole === 'guest' ? 'host' : 'all');
+        emitSfx('playChop', isRemotePeer ? localRole : 'all');
         emitToast(state.paused ? `⏸️ ${whoName} oyunu duraklattı.` : `▶️ ${whoName} oyunu devam ettirdi.`, 'info');
         addLog(state.paused ? `⏸️ Oyun ${whoName} tarafından duraklatıldı.` : `▶️ Oyun ${whoName} tarafından devam ettirildi.`);
         break;
@@ -1052,11 +1549,11 @@ window.DOGALAND_ENGINE = (() => {
         p.hand = null;
         p.handQuality = 90;
         p.handFrom = null;
-        const fxTarget = actorRole === 'guest' ? 'host' : 'all';
+        const fxTarget = isRemotePeer ? localRole : 'all';
         emitSfx(info.isDrink ? 'playPour' : 'playDing', fxTarget);
         emitFloat(p.x, p.y - 46, `⚡ +${gained}% Enerji!`, '#4ade80', fxTarget);
         RENDERER.spawnEmote(actorRole, info.emote);
-        if (actorRole !== 'guest') NET.sendEmote(actorRole, info.emote);
+        if (!isRemotePeer) NET.sendEmote(actorRole, info.emote);
         addLog(`${info.emote} ${p.name}, ${info.name} ${info.isDrink ? 'içti' : 'yedi'} (Enerji: %${Math.round(p.energy)})`);
         break;
       }
@@ -1078,7 +1575,7 @@ window.DOGALAND_ENGINE = (() => {
         if (idx === -1) return;
         const sp = state.spills.splice(idx, 1)[0];
         state.money += 45; state.totalEarned += 45; state.dailyStats.bonusIncome += 45;
-        emitSfx('playMop', actorRole === 'guest' ? 'host' : 'all');
+        emitSfx('playMop', isRemotePeer ? localRole : 'all');
         emitFloat(sp.x, sp.y - 14, '🧹 Tertemiz! +₺45', '#38bdf8');
         addLog(`🧹 ${p.name} yerdeki döküntüyü temizledi (+₺45 hijyen bonusu).`);
         break;
@@ -1089,7 +1586,7 @@ window.DOGALAND_ENGINE = (() => {
         if (!cust) return;
         const candidates = state.tables.filter((t) => {
           const l = DATA.TABLE_LAYOUT.find((x) => x.id === t.id);
-          return l && l.minTier <= state.venueTier && t.status === 'empty';
+          return l && l.minTier <= state.venueTier && t.status === 'empty' && ((cust.partySize || 1) < 2 || !l.isBarSeat);
         });
         if (!candidates.length) {
           emitToast('Boş temiz masa/tabure yok! Önce kirli masaları topla.', 'danger', actorRole);
@@ -1112,7 +1609,7 @@ window.DOGALAND_ENGINE = (() => {
         cust.targetY = layout.isBarSeat ? layout.y + 12 : layout.y + 8;
         cust.state = 'walking_in';
         cust.patience = Math.min(cust.maxPatience, cust.patience + 25);
-        emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
+        emitSfx('playDing', isRemotePeer ? localRole : 'all');
         addLog(`🪑 ${p.name}, ${cust.name}'i ${layout.isBarSeat ? `Bar Taburesi ${free.id}` : `Masa ${free.id}`}'e oturttu.`);
         break;
       }
@@ -1127,7 +1624,7 @@ window.DOGALAND_ENGINE = (() => {
           }
         });
         if (cnt > 0) {
-          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
+          emitSfx('playDing', isRemotePeer ? localRole : 'all');
           addLog(`🧾 ${p.name} ${cnt} masanın siparişini mutfağa iletti!`);
         }
         break;
@@ -1182,7 +1679,7 @@ window.DOGALAND_ENGINE = (() => {
         emitFloat(c.x, c.y - 26, `+${DATA.formatTL(total)} (★%${Math.round(avgQ)})`, '#4ade80');
         if (synergyBonus > 0) emitFloat(c.x, c.y - 46, `❤️ Ekip Sinerjisi +${DATA.formatTL(synergyBonus)}`, '#f472b6');
         if (criticBonus > 0) emitToast(`🧐 Eleştirmen bayıldı! +₺600 Prestij & +0.20 Yıldız!`, 'success');
-        emitSfx('playCash', actorRole === 'guest' ? 'host' : 'all');
+        emitSfx('playCash', isRemotePeer ? localRole : 'all');
         addLog(`💰 ${c.name} (★%${Math.round(avgQ)}) → ${DATA.formatTL(total)}${state.combo >= 2 ? ` 🔥x${state.combo}` : ''}`);
 
         const tbl = state.tables.find((t) => t.id === c.tableId);
@@ -1200,7 +1697,7 @@ window.DOGALAND_ENGINE = (() => {
             emitSfx('playError', actorRole);
             return;
           }
-          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = actorRole; emitSfx('playChop', actorRole === 'guest' ? 'host' : 'all');
+          tbl.status = 'empty'; p.hand = 'dirty_plate'; p.handFrom = actorRole; emitSfx('playChop', isRemotePeer ? localRole : 'all');
           addLog(`🍽️ ${p.name} Masa ${tbl.id}'i topladı.`);
           break;
         }
@@ -1209,7 +1706,7 @@ window.DOGALAND_ENGINE = (() => {
         if (cust.state === 'waiting_order') {
           cust.state = 'waiting_food';
           cust.patience = Math.min(cust.maxPatience, cust.patience + 22);
-          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
+          emitSfx('playDing', isRemotePeer ? localRole : 'all');
           emitFloat(cust.x, cust.y - 26, 'Sipariş Alındı!', '#4cc9f0');
           addLog(`🧾 ${p.name}, Masa ${tbl.id} siparişini aldı!`);
         } else if (cust.state === 'waiting_bill') {
@@ -1223,7 +1720,7 @@ window.DOGALAND_ENGINE = (() => {
             const isSynergy = p.handFrom && p.handFrom !== actorRole;
             if (isSynergy) cust.synergyCount = (cust.synergyCount || 0) + 1;
             p.hand = null; p.handQuality = 90; p.handFrom = null;
-            emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
+            emitSfx('playDing', isRemotePeer ? localRole : 'all');
             emitFloat(cust.x, cust.y - 24, isSynergy ? 'Afiyet olsun! ❤️' : 'Afiyet olsun! ✨', isSynergy ? '#f472b6' : '#fde68a');
             if (cust.orderItems.every((it) => it.served)) {
               cust.state = 'eating'; cust.eatTimer = 7.0;
@@ -1239,7 +1736,7 @@ window.DOGALAND_ENGINE = (() => {
       case 'wash_plate':
         if (p.hand === 'dirty_plate') {
           p.hand = null; p.handFrom = null;
-          emitSfx('playDing', actorRole === 'guest' ? 'host' : 'all');
+          emitSfx('playDing', isRemotePeer ? localRole : 'all');
           emitFloat(65, 148, 'Tertemiz! 🫧', '#4cc9f0');
         }
         break;
@@ -1321,7 +1818,7 @@ window.DOGALAND_ENGINE = (() => {
       case 'buy_upgrade': {
         const u = DATA.UPGRADES.find((x) => x.id === action.upgradeId);
         if (!u || state.upgrades.includes(u.id) || state.money < u.cost) return;
-        state.money -= u.cost; state.upgrades.push(u.id);
+        state.money -= u.cost; state.upgrades.push(u.id); ensureStaffNpcs();
         emitSfx('playLevelUp');
         addLog(`🔧 Yükseltme alındı: ${u.emoji} ${u.name}`);
         if (u.id === 'bar_fridge_upgrade') {
@@ -1335,6 +1832,11 @@ window.DOGALAND_ENGINE = (() => {
         const next = DATA.VENUE_TIERS.find((v) => v.tier === state.venueTier + 1);
         if (!next || state.money < next.cost) return;
         state.money -= next.cost; state.venueTier = next.tier;
+        ensureStaffNpcs();
+        if (next.tier === 2) {
+          emitToast('💐 Sürpriz! Gülsemin Hanım & Nurten Hanım mutfağa ücretsiz desteğe geldi! ❤️', 'success');
+          addLog('💐 Gülsemin Hanım ve Nurten Hanım artık buzdolabı tarafında malzemeleri doğrayıp yardımcı oluyor! ❤️');
+        }
         if (next.hasBar) {
           DATA.RECIPES.filter((r) => r.autoUnlockWithBar).forEach((r) => {
             if (!state.unlockedRecipes.includes(r.id)) state.unlockedRecipes.push(r.id);
@@ -1394,6 +1896,6 @@ window.DOGALAND_ENGINE = (() => {
   return {
     init, getState: () => state, getLocalRole: () => localRole, getLocalPlayer, getNearestTarget: () => nearestTarget,
     getTierData, getDailyFixedCost, getBranchDailyIncome, getConsumeInfo, dispatchAction, sendEmote, setLocalActivity, toggleSyncedMusic, setWalkTarget, clearWalkTarget, notify,
-    getSaveSummary, saveGame, resetSave, exportSaveJSON, importSaveJSON,
+    getSaveSummary, saveGame, resetSave, exportSaveJSON, importSaveJSON, hasLegacySave, migrateLegacyToRoom, getActiveRoomCode: () => activeRoomCode,
   };
 })();

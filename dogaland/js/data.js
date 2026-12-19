@@ -13,6 +13,7 @@ window.DOGALAND_DATA = (() => {
     pepper: { id: 'pepper', name: 'Yeşil Biber', emoji: '🫑', cost: 7, category: 'kitchen', sub: 'breakfast', chopTo: 'chopped_veg' },
     mushroom: { id: 'mushroom', name: 'Kültür Mantarı', emoji: '🍄', cost: 14, category: 'kitchen', sub: 'breakfast', chopTo: 'sliced_mushroom' },
     potato: { id: 'potato', name: 'Taze Patates', emoji: '🥔', cost: 9, category: 'kitchen', sub: 'breakfast', chopTo: 'cut_fries' },
+    cauliflower: { id: 'cauliflower', name: 'Taze Karnabahar', emoji: '🥦', cost: 16, category: 'kitchen', sub: 'breakfast' },
     avocado: { id: 'avocado', name: 'Olğun Avokado', emoji: '🥑', cost: 22, category: 'kitchen', sub: 'breakfast' },
     bread: { id: 'bread', name: 'Ekşi Maya Ekmek', emoji: '🍞', cost: 9, category: 'kitchen', sub: 'breakfast' },
     cheese: { id: 'cheese', name: 'Eski Kaşar', emoji: '🧀', cost: 15, category: 'kitchen', sub: 'breakfast' },
@@ -34,12 +35,17 @@ window.DOGALAND_DATA = (() => {
     cake_mix: { id: 'cake_mix', name: 'Cheesecake Harcı', emoji: '🍰', cost: 25, category: 'kitchen', sub: 'bakery' },
     chocolate: { id: 'chocolate', name: 'Belçika Çikolatası', emoji: '🍫', cost: 20, category: 'kitchen', sub: 'bakery' },
     strawberry: { id: 'strawberry', name: 'Taze Çilek', emoji: '🍓', cost: 15, category: 'kitchen', sub: 'bakery' },
+    sushi_rice: { id: 'sushi_rice', name: 'Pirinç / Sushi Pirinci', emoji: '🍚', cost: 14, category: 'kitchen', sub: 'bakery' },
+    kadayif: { id: 'kadayif', name: 'Tel Kadayıf', emoji: '🧶', cost: 18, category: 'kitchen', sub: 'bakery' },
+    pistachio: { id: 'pistachio', name: 'Antep Fıstığı', emoji: '🟢', cost: 26, category: 'kitchen', sub: 'bakery' },
 
     // === MUTFAK BUZDOLABI: KAFE & ÇAY ===
     tea_leaf: { id: 'tea_leaf', name: 'Rize Filiz Çayı', emoji: '🍃', cost: 5, category: 'kitchen', sub: 'cafe' },
     coffee_bean: { id: 'coffee_bean', name: 'Arabica Çekirdek', emoji: '☕', cost: 14, category: 'kitchen', sub: 'cafe' },
     milk: { id: 'milk', name: 'Günlük Süt', emoji: '🥛', cost: 10, category: 'kitchen', sub: 'cafe' },
     orange: { id: 'orange', name: 'Finike Portakalı', emoji: '🍊', cost: 11, category: 'kitchen', sub: 'cafe' },
+    yogurt: { id: 'yogurt', name: 'Köy Yoğurdu', emoji: '🥣', cost: 10, category: 'kitchen', sub: 'cafe' },
+    cola: { id: 'cola', name: 'Soğuk Kola', emoji: '🥤', cost: 14, category: 'kitchen', sub: 'cafe' },
 
     // === BAR BUZDOLABI: ALKOLLÜ İÇKİLER (Seviye 3 + Bar Dolabı) ===
     gin: { id: 'gin', name: 'Botanik Cin', emoji: '🍾', cost: 42, category: 'bar_fridge', sub: 'alcohol', alcoholic: true },
@@ -182,6 +188,69 @@ window.DOGALAND_DATA = (() => {
       price: 295, unlockCost: 11000, starter: false,
       steps: ['Taş Fırında üstü karamelize olana dek pişirip çikolata sosla servis et.']
     },
+    {
+      id: 'ayran', name: 'Bol Köpüklü Yayık Ayran', emoji: '🥛',
+      category: 'cafe', station: 'coffee', lateNight: true,
+      ingredients: ['yogurt'],
+      price: 65, unlockCost: 600, starter: false,
+      steps: ['Buzdolabından Köy Yoğurdu alıp İçecek Barında bol köpüklü yayık ayran çırp!']
+    },
+    {
+      id: 'kola', name: 'Buzlu Kola', emoji: '🥤',
+      category: 'cafe', station: 'coffee', lateNight: true,
+      ingredients: ['cola'],
+      price: 75, unlockCost: 900, starter: false,
+      steps: ['Buzdolabından Soğuk Kola alıp İçecek Barında buzlu bardakta servis et!']
+    },
+    {
+      id: 'muhallebi', name: 'Damla Sakızlı Muhallebi', emoji: '🍮',
+      category: 'cafe', station: 'stove', lateNight: true,
+      ingredients: ['milk', 'cream', 'pistachio'],
+      price: 165, unlockCost: 2400, starter: false,
+      steps: ['Bakır Ocakta süt ve kremayı ağır ağır kıvam alana kadar pişir, üstüne Antep fıstığı serp!']
+    },
+    {
+      id: 'magnolia', name: 'Çilekli Muhallebili Magnolia', emoji: '🍓',
+      category: 'cafe', station: 'prep', lateNight: true,
+      ingredients: ['milk', 'cream', 'strawberry'],
+      price: 210, unlockCost: 3900, starter: false,
+      steps: ['Hazırlık Tezgahında ipeksi sütlü muhallebiyi taze çilek dilimleriyle kat kat kuplara diz!']
+    },
+    {
+      id: 'firin_sutlac', name: 'Karamelize Fırın Sütlaç', emoji: '🥣',
+      category: 'cafe', station: 'oven', requiresTier: 2, lateNight: true,
+      ingredients: ['milk', 'sushi_rice', 'cream'],
+      price: 195, unlockCost: 4200, starter: false,
+      steps: ['Toprak güveçte sütlü pirinci Taş Fırında üzeri nar gibi kızarana kadar fırınla!']
+    },
+    {
+      id: 'tiramisu', name: 'İtalyan Tiramisu', emoji: '🍰',
+      category: 'cafe', station: 'prep', lateNight: true,
+      ingredients: ['cake_mix', 'cream', 'coffee_bean', 'chocolate'],
+      price: 245, unlockCost: 4800, starter: false,
+      steps: ['Arabica espresso ile ıslatılmış pandispanya, mascarpone krema ve kakao dokunuşuyla hazırla!']
+    },
+    {
+      id: 'sutlu_nuriye', name: 'Fındıklı & Sütlü Nuriye', emoji: '🍯',
+      category: 'cafe', station: 'oven', requiresTier: 2, lateNight: true,
+      ingredients: ['rolled_dough', 'milk', 'butter', 'pistachio'],
+      price: 265, unlockCost: 6200, starter: false,
+      steps: ['Hamuru aç, tereyağı ve fıstıkla Taş Fırında çıtırlaştır, hafif sütlü şerbetiyle taçlandır!']
+    },
+    {
+      id: 'kunefe', name: 'Antep Fıstıklı Sıcak Künefe', emoji: '🧀',
+      category: 'cafe', station: 'oven', requiresTier: 2, lateNight: true,
+      ingredients: ['kadayif', 'cheese', 'pistachio', 'butter'],
+      price: 285, unlockCost: 6800, starter: false,
+      steps: ['Tel kadayıf ve uzayan peyniri tereyağlı tepside Taş Fırında kızart, bol Antep fıstığıyla sıcak çıkar!']
+    },
+    {
+      id: 'baklava', name: 'Antep Fıstıklı Çıtır Baklava', emoji: '🥮',
+      category: 'cafe', station: 'oven', requiresTier: 2, lateNight: true,
+      ingredients: ['rolled_dough', 'butter', 'pistachio'],
+      price: 310, unlockCost: 7600, starter: false,
+      steps: ['İncecik açılmış hamuru tereyağı ve bol Antep fıstığıyla Taş Fırında altın çıtır pişir!']
+    },
 
     // === TAŞ FIRIN ===
     {
@@ -248,6 +317,27 @@ window.DOGALAND_DATA = (() => {
       ingredients: ['burger_patty', 'bread', 'cheese', 'chopped_veg'],
       price: 360, unlockCost: 12500, starter: false,
       steps: ['Sebzeyi doğra, köfteyi ocakta mühürleyip peynir eriyince birleştir.']
+    },
+    {
+      id: 'klasik_hamburger', name: 'Klasik Cheeseburger', emoji: '🍔',
+      category: 'main', station: 'stove', lateNight: true,
+      ingredients: ['burger_patty', 'bread', 'cheese'],
+      price: 240, unlockCost: 2900, starter: false,
+      steps: ['Bakır Ocakta sulu hamburger köftesini eriyen kaşar ve sıcak ekmekle hızlıca hazırla!']
+    },
+    {
+      id: 'karnabahar_yemegi', name: 'Kıymalı Karnabahar Yemeği', emoji: '🥦',
+      category: 'main', station: 'stove',
+      ingredients: ['cauliflower', 'minced_meat', 'chopped_veg', 'butter'],
+      price: 215, unlockCost: 3200, starter: false,
+      steps: ['Sebzeyi doğra; Bakır Ocakta taze karnabahar, dana kıyma ve tereyağıyla ev yemeği tadında pişir!']
+    },
+    {
+      id: 'sushi', name: 'Somonlu & Avokadolu Sushi', emoji: '🍣',
+      category: 'main', station: 'prep', requiresTier: 2, lateNight: true,
+      ingredients: ['sushi_rice', 'salmon', 'avocado'],
+      price: 420, unlockCost: 9800, starter: false,
+      steps: ['Hazırlık Tezgahında sushi pirinci, Norveç somonu ve olgun avokadoyu özenle sarıp dilimle!']
     },
     {
       id: 'izgara_somon', name: 'Tereyağlı Izgara Somon', emoji: '🐟',
@@ -348,8 +438,8 @@ window.DOGALAND_DATA = (() => {
 
   const VENUE_TIERS = [
     { tier: 1, name: 'Dogaland Mahalle Kahvaltıcısı & Kafe', cost: 0, tables: 3, dailyRent: 280, hasOven: false, hasOnline: false, hasBar: false, closeHour: 20, desc: 'Sıcak ahşap zeminli butik kafe! 3 masa, Tost Makinesi, Bakır Ocak ve Kahve Barı. Mesai: 08:00–20:00.' },
-    { tier: 2, name: 'Dogaland Kafe, Taş Fırın & Express', cost: 18000, tables: 5, dailyRent: 680, hasOven: true, hasOnline: true, hasBar: false, closeHour: 22, desc: 'Odun ateşli Taş Fırın, 5 masa, Online Sipariş Tableti ve Kurye penceresi açılır. Mesai: 08:00–22:00.' },
-    { tier: 3, name: 'Dogaland Bistro & Gece Kokteyl Barı', cost: 65000, tables: 8, dailyRent: 1450, hasOven: true, hasOnline: true, hasBar: true, closeHour: 26, desc: 'Doğu kanadı Neon Kokteyl Barına dönüşür + 2 Bar Taburesi! Gece 02:00\'ye kadar Gece Barı mesaisi. (Bar İçecek Dolabı satın alınabilir!)' },
+    { tier: 2, name: 'Dogaland Kafe, Taş Fırın & Express', cost: 18000, tables: 5, dailyRent: 680, hasOven: true, hasOnline: true, hasBar: false, closeHour: 22, desc: 'Taş Fırın, 5 masa, Online Sipariş, Çiftler (2 kişi) + 💐 Gülsemin Hanım & Nurten Hanım ücretsiz mutfak desteğine gelir!' },
+    { tier: 3, name: 'Dogaland Bistro & Gece Kokteyl Barı', cost: 65000, tables: 8, dailyRent: 1450, hasOven: true, hasOnline: true, hasBar: true, closeHour: 26, desc: 'Neon Kokteyl Barı + 2 Bar Taburesi + 3–4 kişilik kalabalık masalar & Kasa Görevlisi açılır! Gece 02:00 mesaisi.' },
     { tier: 4, name: 'Dogaland Fine-Dining & Gece Lounge', cost: 220000, tables: 10, dailyRent: 3200, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: '10 oturma alanı, VIP konuklar, Gastronomi Eleştirmenleri ve gece 03:00\'e kadar +%35 bahşiş prestiji!' },
     { tier: 5, name: 'Dogaland Zincir Restoran İmparatorluğu', cost: 750000, tables: 10, dailyRent: 6500, hasOven: true, hasOnline: true, hasBar: true, closeHour: 27, desc: 'İmparatorluk zirvesi! Tüm Türkiye şubeleri açılır ve marka değerin katlanır.' },
   ];
@@ -365,7 +455,9 @@ window.DOGALAND_DATA = (() => {
     { id: 'speed_shoes', tab: 'equipment', name: 'Ortopedik Şef Ayakkabısı', emoji: '👟', cost: 3800, desc: 'Fatih ve Doğa %22 daha hızlı yürür.' },
     { id: 'cozy_decor', tab: 'staff', name: 'Sıcak Avize & Zeytin Ağaçları', emoji: '🪴', cost: 5500, desc: 'Müşteri sabrı +%20 artar, kalite bahşişi +%15 yükselir.' },
     { id: 'acoustic_music', tab: 'staff', name: 'Plak Çalar & Gece DJ Kabini', emoji: '🎵', cost: 16000, desc: 'Müşteri akışı hızlanır, gece barında VIP & Eleştirmen şansı +%14 artar.' },
-    { id: 'busboy_staff', tab: 'staff', name: 'Komi / Masa & Yer Temizleyici (₺350/gün)', emoji: '🧹', cost: 28000, dailyWage: 350, desc: 'Boşalan kirli masaları ve yere dökülen içecekleri otomatik temizler!' },
+    { id: 'busboy_staff', tab: 'staff', name: 'Temizlik Görevlisi (₺220/gün)', emoji: '🧹', cost: 5500, dailyWage: 220, requiresTier: 2, desc: 'Kirli masalara koşup tabakları lavaboda yıkar, yere dökülen içecekleri paspaslar!' },
+    { id: 'waiter_staff', tab: 'staff', name: 'Salon Garsonu (₺280/gün)', emoji: '🧾', cost: 8500, dailyWage: 280, requiresTier: 2, desc: 'Müşterilere menü verip sipariş alır ve ortak tezgahtaki hazır yemekleri servis eder!' },
+    { id: 'cashier_staff', tab: 'staff', name: 'Kasa & Karşılama Görevlisi (₺340/gün)', emoji: '💼', cost: 12000, dailyWage: 340, requiresTier: 3, desc: 'Kasada durur; kapıdaki misafir ve grupları masalara oturtur, hesapları tahsil eder!' },
     { id: 'marketing_campaign', tab: 'staff', name: 'Gastronomi & Sosyal Medya Reklamı', emoji: '📣', cost: 42000, desc: 'Salon, gece barı ve online sipariş yoğunluğu kalıcı artar.' },
   ];
 
