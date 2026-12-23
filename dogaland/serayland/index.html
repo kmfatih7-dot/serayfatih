@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SERAYLAND v8.0 FINAL — 3D İstanbul Yaşam Simülasyonu &amp; Ev Stüdyosu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- 3D HOVER TOOLTIP -->
+  <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+  <!-- LOBBY -->
+  <div id="lobby-screen" class="lobby-screen">
+    <div class="lobby-card">
+      <div class="ny-pill">🎄 ✨ SERAYLAND v8.0 • FINAL SÜRÜM ✨ ❄️</div>
+      <h1 class="lobby-title">SERAYLAND 3D</h1>
+      <p class="lobby-sub">2 katlı dev 3D Beylikdüzü villanızı 62+ mobilya &amp; mimari parça, 8 parke, 8 duvar boyası ve sürükle-bırak stüdyo ile özgürce dizin; 8 mini-oyun oynayın, 3D kış bahçesinde bitki yetiştirin, yemek pişirin, kariyerde terfi alın ve eşinizle canlı ekran paylaşın!</p>
+
+      <div class="role-grid">
+        <button type="button" id="pick-fatih" class="role-card active">
+          <div class="role-avatar">🧑‍💻</div>
+          <div><strong>Fatih</strong><span>Teknopark Kariyeri • 3D Yaşam</span></div>
+        </button>
+        <button type="button" id="pick-doga" class="role-card">
+          <div class="role-avatar">👩‍🎨</div>
+          <div><strong>Doğa</strong><span>Kış Kafesi • 3D İç Mimarlık</span></div>
+        </button>
+      </div>
+
+      <div class="room-box">
+        <label for="room-code-input">🔑 4 Haneli Ortak Oda Kodu (Firebase Bulut Kayıtlı)</label>
+        <div class="room-input-row">
+          <input type="text" id="room-code-input" maxlength="4" inputmode="numeric" placeholder="2026" />
+          <button type="button" id="btn-random-code" class="btn btn-secondary">🎲 Rastgele</button>
+        </div>
+        <small>Aynı kodla bağlanın — canlı 3D multiplayer, sesli ekran paylaşımı ve otomatik bulut kaydı.</small>
+      </div>
+
+      <button type="button" id="btn-enter-game" class="btn btn-primary btn-lg">🎄 SERAYLAND Studio’ya Giriş Yap</button>
+    </div>
+  </div>
+
+  <!-- OYUN İÇİ HUD -->
+  <div id="game-ui" class="game-ui hidden">
+    <header class="top-bar">
+      <div class="top-left">
+        <a href="../index.html" class="btn btn-xs btn-glass" title="Ana Menüye Dön" style="text-decoration:none;color:var(--gold);font-weight:800;">🏠 Menü</a>
+        <div class="brand-chip">🎄 SERAYLAND 3D</div>
+        <div class="stat-chip gold" id="hud-money">₺38.000</div>
+        <div class="stat-chip" id="hud-level" title="Yaşam Seviyesi">🏆 Sv.1</div>
+        <div class="stat-chip" id="hud-deco" title="Villa Mimari Dekor Puanı">🏡 Dekor: 56</div>
+        <div class="stat-chip" id="hud-clock">❄️ Gün 1 • 18:12</div>
+
+        <div class="social-meter-box" title="İnsanlardan uzaklaşınca İlişki ve Mutluluk düşer! İnsanlara tıklayıp sohbet et.">
+          <div class="meter-item">
+            <span>🤝 İlişki</span>
+            <div class="meter-track"><i id="top-social-fill" style="width:82%"></i></div>
+            <b id="top-social-val">82%</b>
+          </div>
+          <div class="meter-item">
+            <span>😊 Mutluluk</span>
+            <div class="meter-track"><i id="top-happy-fill" style="width:88%"></i></div>
+            <b id="top-happy-val">88%</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button type="button" id="btn-open-map" class="btn btn-xs btn-primary">🗺️ Harita</button>
+        <button type="button" id="btn-weather-cycle" class="btn btn-xs btn-glass" title="Hava Durumu Değiştir">❄️ Hafif Kar</button>
+        <button type="button" id="btn-ambient-toggle" class="btn btn-xs btn-glass" title="Ortam Sesi (Şömine / Marmara)">🔇 Ortam</button>
+        <button type="button" id="btn-ny-countdown" class="btn btn-xs btn-glass" title="10 Saniyelik Yılbaşı Geri Sayımı & Büyük Havai Fişek">🎆 Sayım</button>
+        <div class="net-chip" id="hud-net">📡 Oda</div>
+        <button type="button" id="btn-cloud-save" class="btn btn-xs btn-glass" title="Firebase Buluta Şimdi Kaydet">☁️ Bulut OK</button>
+        <div class="mode-switch">
+          <button type="button" id="btn-mode-play" class="mode-btn active">🏠 Yaşam</button>
+          <button type="button" id="btn-mode-build" class="mode-btn">🔨 Ev Diz</button>
+        </div>
+        <button type="button" id="btn-wall-mode" class="btn btn-xs btn-glass">🧱 Duvar: Yarım</button>
+        <button type="button" id="btn-open-radio" class="btn btn-xs btn-glass">🎵 Radyo</button>
+      </div>
+    </header>
+
+    <!-- ÜST HIZLI BÖLGE SEYAHAT ÇUBUĞU + 2 KATLI VİLLA KAT SEÇİCİSİ -->
+    <div class="sub-top-strip">
+      <div id="top-zone-bar" class="top-zone-bar"></div>
+      <div id="floor-switcher" class="floor-switcher">
+        <button type="button" class="fl-btn active" data-floor="1">1️⃣ 1. Kat</button>
+        <button type="button" class="fl-btn" data-floor="2">2️⃣ 2. Kat</button>
+        <button type="button" class="fl-btn" data-floor="0">🏠 Tüm Ev</button>
+      </div>
+    </div>
+
+    <!-- KOMŞU EVİ MİSAFİRLİK ŞERİDİ -->
+    <div id="visit-banner" class="visit-banner hidden">
+      <span id="visit-title">🏡 Misafirliktesin</span>
+      <button type="button" id="btn-visit-activity" class="btn btn-xs btn-primary">☕ Aktivite Yap</button>
+      <button type="button" id="btn-visit-leave" class="btn btn-xs btn-secondary">🚪 Kendi Villama Dön</button>
+    </div>
+
+    <!-- YILBAŞI GERİ SAYIM EKRANI -->
+    <div id="ny-countdown-overlay" class="ny-countdown-overlay hidden">
+      <div id="ny-countdown-num" class="ny-countdown-num">10</div>
+      <div id="ny-countdown-sub" class="ny-countdown-sub">🎄 YENİ YILA GERİ SAYIM...</div>
+    </div>
+
+    <!-- ÇOCUK / NPC SORU BİLDİRİMİ -->
+    <button type="button" id="question-alert-banner" class="question-alert-banner hidden"></button>
+
+    <!-- Sol İhtiyaçlar + Gardırop -->
+    <aside class="needs-panel">
+      <div class="need-row"><span>⚡ Enerji</span><div class="bar"><i id="need-energy" style="width:92%"></i></div></div>
+      <div class="need-row"><span>🍽️ Tokluk</span><div class="bar"><i id="need-hunger" style="width:86%"></i></div></div>
+      <div class="need-row"><span>🎮 Eğlence</span><div class="bar"><i id="need-fun" style="width:85%"></i></div></div>
+      <div class="need-row"><span>🛁 Hijyen</span><div class="bar"><i id="need-hygiene" style="width:92%"></i></div></div>
+      <div class="need-row"><span>💖 Aşk</span><div class="bar"><i id="need-love" style="width:92%"></i></div></div>
+      <button type="button" id="btn-open-wardrobe" class="btn btn-xs btn-secondary" style="width:100%;margin-top:6px;">👗 Kıyafet &amp; Stil</button>
+      <div class="cam-tip">🖱️ Sürükle: 360° • Sağ Tık: Kaydır • R: Döndür</div>
+    </aside>
+
+    <!-- Sağ Üst: Canlı Görev Takipçisi -->
+    <aside class="quest-widget" id="quest-widget">
+      <button type="button" class="quest-head" id="btn-toggle-quests">📋 Aktif Görevler ▾</button>
+      <div id="quest-list" class="quest-list"></div>
+    </aside>
+
+    <!-- Sağ 3D Kamera Kontrolleri -->
+    <div class="cam-controls">
+      <button type="button" id="btn-zoom-in" class="icon-btn" title="Yakınlaştır">＋</button>
+      <button type="button" id="btn-zoom-out" class="icon-btn" title="Uzaklaştır">－</button>
+      <button type="button" id="btn-cam-rot" class="icon-btn" title="360° Döndür">🔄</button>
+      <button type="button" id="btn-center-cam" class="icon-btn" title="Kamerayı Sıfırla">🎯</button>
+    </div>
+
+    <!-- SIMS TARZI SEÇENEKLİ DİYALOG PANELİ -->
+    <section id="sims-dialogue-box" class="sims-dialogue-box hidden">
+      <div class="dlg-head">
+        <div>
+          <strong id="dlg-title">Konuşma</strong>
+          <small id="dlg-sub"></small>
+        </div>
+        <button type="button" id="btn-dlg-close" class="modal-close">✕</button>
+      </div>
+      <p id="dlg-text" class="dlg-text"></p>
+      <div id="dlg-choices" class="dlg-choices"></div>
+    </section>
+
+    <!-- KÖŞE MİNİ-TV (CANLI EKRAN PAYLAŞIMI) -->
+    <div id="mini-tv-box" class="mini-tv-box hidden">
+      <div class="mini-tv-head">
+        <span id="mini-tv-title">🖥️ Canlı Yayın</span>
+        <div class="mini-tv-actions">
+          <button type="button" id="btn-mini-tv-expand" class="btn btn-xs btn-secondary" title="Büyüt">⛶</button>
+          <button type="button" id="btn-mini-tv-stop" class="btn btn-xs btn-secondary" title="Durdur">✕</button>
+        </div>
+      </div>
+      <video id="mini-tv-video" autoplay playsinline></video>
+    </div>
+
+    <!-- KÖŞE GÖRÜNÜR MİNİ YOUTUBE RADYO OYNATICISI -->
+    <div id="yt-mini-box" class="yt-mini-box hidden">
+      <div class="yt-mini-head">
+        <span id="yt-mini-title">🎵 Radyo</span>
+        <button type="button" id="btn-yt-mini-close" class="btn btn-xs btn-secondary" title="Kapat">✕</button>
+      </div>
+      <div id="yt-mini-frame"></div>
+    </div>
+
+    <!-- 2 KATLI 3D MİMARİ EV DİZME STÜDYOSU -->
+    <section id="build-dock" class="build-dock hidden">
+      <div class="build-tools-row">
+        <div class="btool-group">
+          <button type="button" class="btool active" data-btool="furniture">🛋️ Mobilya</button>
+          <button type="button" class="btool" data-btool="move">✋ Taşı</button>
+          <button type="button" class="btool" data-btool="recolor">🎨 Boya</button>
+          <button type="button" class="btool" data-btool="copy">📋 Kopyala</button>
+          <button type="button" class="btool" data-btool="floor">🪵 Parke</button>
+          <button type="button" class="btool" data-btool="wall">🧱 Duvar</button>
+          <button type="button" class="btool danger" data-btool="bulldoze">🗑️ Sat</button>
+        </div>
+        <div class="btool-actions">
+          <button type="button" id="btn-grid-snap" class="btn btn-xs btn-glass" title="Yerleşim Hassasiyeti">🧲 Izgara: 0.5m</button>
+          <button type="button" id="btn-rotate-item" class="btn btn-xs btn-glass">🔄 90° (R)</button>
+          <button type="button" id="btn-undo-build" class="btn btn-xs btn-glass">↩️ Geri Al</button>
+          <button type="button" id="btn-open-presets" class="btn btn-xs btn-primary">✨ Şablonlar</button>
+          <button type="button" id="btn-build-done" class="btn btn-xs btn-primary" style="background:linear-gradient(135deg,#10b981,#059669);">✅ Yaşam Modu</button>
+        </div>
+      </div>
+      <div id="build-cats" class="build-cats"></div>
+      <div id="build-items" class="build-items"></div>
+    </section>
+
+    <!-- Alt Ana Özellik Menüsü -->
+    <nav class="bottom-dock">
+      <button type="button" id="btn-dock-build" class="dock-btn build-highlight"><span>🔨</span><small>Ev Diz</small></button>
+      <button type="button" id="btn-open-fun" class="dock-btn fun-highlight"><span>🎮</span><small>Oyunlar</small></button>
+      <button type="button" id="btn-open-kitchen" class="dock-btn"><span>🍳</span><small>Mutfak/Sera</small></button>
+      <button type="button" id="btn-open-career" class="dock-btn"><span>💼</span><small>Kariyer</small></button>
+      <button type="button" id="btn-open-people" class="dock-btn"><span>🗣️</span><small>İnsanlar</small></button>
+      <button type="button" id="btn-open-school" class="dock-btn"><span>🏫</span><small>Okul</small></button>
+      <button type="button" id="btn-open-market" class="dock-btn"><span>🛒</span><small>Market</small></button>
+      <button type="button" id="btn-open-cinema" class="dock-btn"><span>🖥️</span><small>Sinema</small></button>
+      <button type="button" id="btn-open-family" class="dock-btn"><span>👶</span><small>Aile</small></button>
+      <button type="button" id="btn-open-vacation" class="dock-btn"><span>✈️</span><small>Tatil</small></button>
+      <button type="button" id="btn-open-chat" class="dock-btn"><span>💬</span><small>Sohbet</small></button>
+    </nav>
+
+    <!-- Sohbet Çekmecesi -->
+    <aside id="chat-drawer" class="chat-drawer">
+      <div class="chat-head"><strong>💬 Canlı Sohbet &amp; Tepkiler</strong></div>
+      <div id="emote-bar" class="emote-bar"></div>
+      <div id="chat-log" class="chat-log"></div>
+      <form id="chat-form" class="chat-form">
+        <input type="text" id="chat-input" placeholder="Mesaj yaz..." autocomplete="off" />
+        <button type="submit" class="btn btn-sm btn-primary">Gönder</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- MODALLAR -->
+  <div id="modal-fun" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🎮 Eğlence Merkezi — 6 Mini-Oyun, Parti &amp; 3D Evcil Hayvanlar</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="fun-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-kitchen" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🍳 Ev Mutfağı &amp; 🌱 3D Kış Bahçesi Serası</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="kitchen-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-career" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>💼 Kariyer &amp; Terfi Basamakları</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="career-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-wardrobe" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header"><h2>👗 3D Gardırop &amp; Kış Stili</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="wardrobe-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-presets" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header"><h2>✨ 2 Katlı Villa Hazır Şablonları</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="presets-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-map" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🗺️ İstanbul Haritası — 5 Oynanabilir 3D Bölge</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="map-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-people" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🗣️ İstanbul’daki İnsanlar &amp; İlişkiler</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="people-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-school" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🏫 Beylikdüzü İlkokulu &amp; Karne Takibi</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="school-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-market" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🛒 İstanbul Süpermarket &amp; Çanta</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="market-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-cinema" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>🖥️ Canlı Ekran Paylaşımı Sineması</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="cinema-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-radio" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header"><h2>🎵 SERAYLAND Radyo &amp; Yerel Müzik</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="radio-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-family" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header"><h2>👶 Fatih &amp; Doğa Ailesi</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="family-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-cloud" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header"><h2>☁️ Bulut Kayıt &amp; Sıfırlama Yönetimi</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="cloud-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="modal-vacation" class="modal-backdrop">
+    <div class="modal-card wide">
+      <div class="modal-header"><h2>✈️ İstanbul Havalimanı — Tatil Planlayıcı</h2><button type="button" class="modal-close">✕</button></div>
+      <div id="vacation-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/furniture3d.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

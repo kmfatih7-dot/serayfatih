@@ -1,0 +1,1479 @@
+(function () {
+  const D = window.SF_DATA;
+  const SYNC = window.SF_SYNC;
+  const view = document.getElementById('sf-view');
+  const scorePill = document.getElementById('sf-score-pill');
+  const arenaPill = document.getElementById('sf-arena-pill');
+  function lsGet(k, def = '') { try { return localStorage.getItem(k) || def; } catch (_) { return def; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
+  function lsJson(k, def) { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : def; } catch (_) { return def; } }
+
+  let completedCount = Number(lsGet('sf_completed', '0'));
+  let arenaScore = lsJson('sf_arena_score', { fatih: 0, doga: 0 });
+  let activeTab = 'home';
+  let activeCleanup = null;
+
+  function registerCleanup(fn) {
+    if (activeCleanup) { try { activeCleanup(); } catch (_) {} }
+    activeCleanup = fn;
+  }
+
+  // Confetti FX for pure arcade game feel!
+  function burstConfetti() {
+    const colors = ['#f43f5e', '#ffd166', '#38bdf8', '#4ade80', '#c084fc', '#fb923c'];
+    for (let i = 0; i < 28; i++) {
+      const p = document.createElement('div');
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 70 + Math.random() * 140;
+      p.style.cssText = `position:fixed;left:50%;top:42%;width:9px;height:9px;border-radius:${Math.random() > 0.5 ? '50%' : '2px'};background:${colors[i % colors.length]};pointer-events:none;z-index:9999;transition:transform 0.75s cubic-bezier(.15,.85,.35,1),opacity 0.75s ease;`;
+      document.body.appendChild(p);
+      requestAnimationFrame(() => {
+        p.style.transform = `translate(${Math.cos(ang) * dist}px, ${Math.sin(ang) * dist + 50}px) rotate(${Math.random() * 360}deg)`;
+        p.style.opacity = '0';
+      });
+      setTimeout(() => p.remove(), 800);
+    }
+  }
+
+  let localStatsAt = Number(lsGet('sf_stats_at', '0'));
+
+  function renderScorePills() {
+    if (arenaPill) arenaPill.textContent = `💙 ${arenaScore.fatih || 0} — ${arenaScore.doga || 0} 💖`;
+    if (scorePill) scorePill.textContent = `🏆 ${completedCount || 0} Oyun`;
+  }
+  function pushStatsToCloud(keepalive = false) {
+    localStatsAt = Date.now();
+    lsSet('sf_stats_at', String(localStatsAt));
+    lsSet('sf_arena_score', JSON.stringify(arenaScore));
+    lsSet('sf_completed', String(completedCount));
+    if (SYNC.isConnected()) {
+      SYNC.putSub('stats', { arenaScore, completedCount, savedAt: localStatsAt }, keepalive);
+    }
+  }
+  function hydrateStatsFromCloud(data, force = false) {
+    const st = data && data.stats;
+    if (!st || typeof st !== 'object') return;
+    const remoteAt = Number(st.savedAt || 0);
+    if (force || remoteAt > localStatsAt || (localStatsAt === 0 && (st.completedCount || (st.arenaScore && (st.arenaScore.fatih || st.arenaScore.doga))))) {
+      if (st.arenaScore) arenaScore = { fatih: Number(st.arenaScore.fatih || 0), doga: Number(st.arenaScore.doga || 0) };
+      if (typeof st.completedCount === 'number') completedCount = st.completedCount;
+      localStatsAt = remoteAt || Date.now();
+      lsSet('sf_arena_score', JSON.stringify(arenaScore));
+      lsSet('sf_completed', String(completedCount));
+      lsSet('sf_stats_at', String(localStatsAt));
+      renderScorePills();
+    }
+  }
+
+  function addArenaWin(who) {
+    if (who !== 'fatih' && who !== 'doga') return;
+    arenaScore[who] = (arenaScore[who] || 0) + 1;
+    renderScorePills();
+    pushStatsToCloud(false);
+  }
+  renderScorePills();
+
+  // Tiny Web Audio UI SFX
+  let actx = null;
+  function beep(freq, dur = 0.09, type = 'sine', vol = 0.08) {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+    } catch (_) {}
+  }
+  function fanfare() {
+    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.1), i * 95));
+    burstConfetti();
+  }
+  function addComplete() {
+    completedCount++;
+    renderScorePills();
+    pushStatsToCloud(false);
+  }
+  function updatePill() { renderScorePills(); }
+
+  // --- FIREBASE LIVE ROOM BAR & CLOUD SAVE CONTROLS ---
+  const roomInput = document.getElementById('sf-room-input');
+  const roomStatus = document.getElementById('sf-room-status');
+  const btnFatih = document.getElementById('role-fatih');
+  const btnDoga = document.getElementById('role-doga');
+  const btnConnect = document.getElementById('btn-sf-connect');
+  const btnSave = document.getElementById('btn-sf-save');
+  const btnReload = document.getElementById('btn-sf-reload');
+  const btnReset = document.getElementById('btn-sf-reset');
+
+  function refreshRoleUI() {
+    const r = SYNC.getRole();
+    btnFatih.classList.toggle('active', r === 'fatih');
+    btnDoga.classList.toggle('active', r === 'doga');
+  }
+  refreshRoleUI();
+  roomInput.value = lsGet('sf_room', '2026');
+
+  async function connectToRoom(code) {
+    const clean = (code || roomInput.value || '2026').trim() || '2026';
+    roomInput.value = clean;
+    btnConnect.textContent = '⏳...';
+    const data = await SYNC.connect(clean, SYNC.getRole());
+    btnConnect.textContent = '🔌 Ayrıl';
+    if (data && data.stats) {
+      hydrateStatsFromCloud(data, true);
+    } else if (SYNC.wasLastFetchOk() && (completedCount > 0 || arenaScore.fatih > 0 || arenaScore.doga > 0)) {
+      pushStatsToCloud(false);
+    }
+    updateRoomStatus();
+  }
+
+  btnFatih.onclick = () => { SYNC.setRole('fatih'); refreshRoleUI(); beep(540, 0.05); };
+  btnDoga.onclick = () => { SYNC.setRole('doga'); refreshRoleUI(); beep(640, 0.05); };
+  btnConnect.onclick = async () => {
+    if (SYNC.isConnected()) {
+      SYNC.disconnect();
+      btnConnect.textContent = '☁️ Bağlan';
+      roomStatus.textContent = '📶 Çevrimdışı';
+      return;
+    }
+    await connectToRoom(roomInput.value.trim() || '2026');
+    beep(740, 0.09, 'triangle');
+  };
+
+  if (btnSave) {
+    btnSave.onclick = async () => {
+      if (!SYNC.isConnected()) await connectToRoom(roomInput.value.trim() || '2026');
+      pushStatsToCloud(false);
+      btnSave.textContent = '✅ Kaydedildi';
+      beep(780, 0.08, 'triangle');
+      setTimeout(() => { btnSave.textContent = '☁️ Kaydet'; }, 1500);
+    };
+  }
+  if (btnReload) {
+    btnReload.onclick = async () => {
+      const code = SYNC.getRoomCode() || roomInput.value.trim() || '2026';
+      if (!SYNC.isConnected()) await connectToRoom(code);
+      else {
+        const fresh = await SYNC.readRoom(code, 2);
+        hydrateStatsFromCloud(fresh, true);
+        if (activeTab === 'mostlikely') syncMostLikelyUI();
+        else if (activeTab === 'draw') syncDrawUI();
+        else if (activeTab === 'lovewall') renderLoveWallNotes();
+      }
+      btnReload.textContent = '✅ Yüklendi';
+      beep(660, 0.08, 'triangle');
+      setTimeout(() => { btnReload.textContent = '⬇️ Yükle'; }, 1500);
+    };
+  }
+  if (btnReset) {
+    btnReset.onclick = async () => {
+      const code = SYNC.getRoomCode() || roomInput.value.trim() || '2026';
+      const delCloud = confirm(`Oda ${code} için tüm skorlar, Aşk Panosu ve çizimler Google Firebase buluttan ve bu tarayıcıdan TAMAMEN silinsin mi?\n\n(Tamam = Buluttan Sil & Sıfırla, İptal = Vazgeç)`);
+      if (!delCloud) return;
+      arenaScore = { fatih: 0, doga: 0 };
+      completedCount = 0;
+      localStatsAt = 0;
+      lsDel('sf_arena_score');
+      lsDel('sf_completed');
+      lsDel('sf_stats_at');
+      lsDel('sf_love_notes');
+      renderScorePills();
+      await SYNC.deleteRoom(code);
+      if (activeTab === 'lovewall') renderLoveWallNotes();
+      else if (activeTab === 'draw') renderDrawGame();
+      else if (activeTab === 'mostlikely') syncMostLikelyUI();
+      beep(320, 0.14, 'sawtooth');
+    };
+  }
+
+  function updateRoomStatus() {
+    if (!SYNC.isConnected()) { roomStatus.textContent = '📶 Çevrimdışı'; return; }
+    const pOnline = SYNC.isPartnerOnline();
+    const pName = SYNC.getRole() === 'fatih' ? 'Doğa' : 'Fatih';
+    roomStatus.textContent = pOnline ? `🟢 Oda ${SYNC.getRoomCode()} • ${pName} Online!` : `🟡 Oda ${SYNC.getRoomCode()} • Bekleniyor`;
+  }
+  SYNC.onUpdate((data) => {
+    updateRoomStatus();
+    hydrateStatsFromCloud(data, false);
+    if (activeTab === 'mostlikely') syncMostLikelyUI();
+    else if (activeTab === 'draw') syncDrawUI();
+    else if (activeTab === 'lovewall') renderLoveWallNotes();
+  });
+
+  // Sekme aniden kapanınca skorları keepalive ile buluta garanti yaz
+  const flushStats = () => {
+    if (SYNC.isConnected() && (completedCount > 0 || arenaScore.fatih > 0 || arenaScore.doga > 0)) {
+      pushStatsToCloud(true);
+    }
+  };
+  window.addEventListener('beforeunload', flushStats);
+  window.addEventListener('pagehide', flushStats);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStats(); });
+
+  // Otomatik Google Firebase oda bağlantısı (gizli sekme dahil 2026 odasını anında çeker)
+  setTimeout(() => { connectToRoom(roomInput.value.trim() || '2026'); }, 120);
+
+  function setTab(tab) {
+    registerCleanup(null);
+    activeTab = tab;
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    beep(520, 0.05);
+    if (tab === 'home') renderHome();
+    else if (tab === 'reflex') renderReflexDuel();
+    else if (tab === 'wavelength') renderWavelength();
+    else if (tab === 'wordchain') renderWordChain();
+    else if (tab === 'trivia') renderTrivia();
+    else if (tab === 'mostlikely') renderMostLikely();
+    else if (tab === 'draw') renderDrawGame();
+    else if (tab === 'emoji') renderEmojiGame();
+    else if (tab === 'fivesec') renderFiveSec();
+    else if (tab === 'codename') renderCodename();
+    else if (tab === 'truthlie') renderTruthLie();
+    else if (tab === 'duel') renderDuelSetup();
+    else if (tab === 'tests') renderTestsMenu();
+    else if (tab === 'cards') renderConvCards();
+    else if (tab === 'planner') renderPlanner();
+    else if (tab === 'lovewall') renderLoveWall();
+  }
+
+  document.querySelectorAll('.nav-tab').forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
+  document.getElementById('btn-sf-home').onclick = () => setTab('home');
+
+  // --- 0) STÜDYO ANA SAYFA ---
+  function renderHome() {
+    const cards = [
+      { tab: 'reflex', kind: 'game', ico: '⚡', tag: '2P Aynı Ekran • Ms Ölçer', title: 'Refleks Düellosu (Best of 5)', desc: 'Ekran yeşile döndüğü milisaniyede bas! Fatih (A / Sol) vs Doğa (L / Sağ) — erken basana ceza!' },
+      { tab: 'wavelength', kind: 'game', ico: '📡', tag: '180° Radar Kadran • Telepati', title: 'Zihin Dalgası (Wavelength)', desc: 'Gizli hedef noktasına göre tek ipucu ver, eşin 180° radar ibresini tam üstüne getirsin!' },
+      { tab: 'wordchain', kind: 'game', ico: '🎯', tag: '8 Sn Canlı Sayaç • 2P', title: 'Kelime Zinciri (Son Harf)', desc: 'Son harften yeni kelime türet, 8 saniye bitmeden gönder! Tekrar yasak, süre biterse elenirsin!' },
+      { tab: 'trivia', kind: 'game', ico: '🧠', tag: '15 Sn • 50:50 Jokerli', title: 'Hızlı Çift Trivia', desc: '18 İstanbul, sinema, kahve ve pop kültür sorusu! Süre dolmadan doğru şıkkı yakala.' },
+      { tab: 'mostlikely', kind: 'game', ico: '🔥', tag: '☁️ Canlı Online & Yan Yana', title: 'Kim Daha Çok...?', desc: '24 komik 27 yaş çift sorusu! İki ayrı cihazdan aynı anda oy verin, sonuçları canlı görün.' },
+      { tab: 'draw', kind: 'game', ico: '🎨', tag: '☁️ Canlı Tuval Senkronu', title: 'Çiz & Bil (60 sn)', desc: '36 İstanbul & çift kelimesini renkli tuvale çiz! Aynı odadaysanız çizim anlık eşine yansır.' },
+      { tab: 'emoji', kind: 'game', ico: '🎬', tag: '24 Kült Film, Dizi & Şarkı', title: 'Emoji Sinema & Şarkı', desc: 'Emojilerle şifrelenmiş 24 efsane film, dizi ve şarkıyı kimin daha hızlı bildiğini yarıştırın!' },
+      { tab: 'fivesec', kind: 'game', ico: '⏱️', tag: '24 Hızlı Çift Sorusu', title: '5 Saniye Kuralı', desc: 'Canlı 5 saniye geri sayım çubuğuyla panik anında 3 şey say! Kahkaha garantili 2P skor.' },
+      { tab: 'codename', kind: 'game', ico: '🔐', tag: '30 Gizli Kelime • Co-Op', title: 'Şifre Çöz: Ortak Kelime', desc: 'Gizli kelimeyi 3 tek-kelimelik çağrışımla eşine anlat, birlikte en uzun seriyi yakalayın!' },
+      { tab: 'truthlie', kind: 'game', ico: '🕵️', tag: 'Blöf & Tahmin', title: '2 Doğru 1 Yalan', desc: '2 gerçek ve 1 ustaca yalan yaz, karıştırıp eşine ver — bakalım yalanı yakalayabilecek mi?' },
+      { tab: 'duel', kind: 'game', ico: '💘', tag: '2P Gizli Düello + Ödül', title: 'Beni Ne Kadar Tanıyorsun?', desc: 'Biri gizlice kendi cevaplarını seçsin, diğeri tahmin etsin! Kazanan Ödül Çarkı\'nı çevirir.' },
+      { tab: 'tests', kind: 'extra', ico: '❤️', tag: '3 Çok Eksenli Analiz', title: 'İlişki & Kişilik Testleri', desc: '5 Aşk Dili grafiği, Çift Arketipi ve 27 Yaş İstanbul Çift Uyumu analizleri.' },
+      { tab: 'cards', kind: 'extra', ico: '🃏', tag: '48 Kart • 4 Isı Seviyesi', title: 'Derin & Flörtöz Sohbet Kartları', desc: 'Sıcak & Tatlı\'dan Gece & Cesur\'a kadar 4 farklı seviyede sohbet başlatıcı kart destesi.' },
+      { tab: 'planner', kind: 'extra', ico: '🎲', tag: 'İstanbul Date & Çark', title: 'Date Planlayıcı & Karar Çarkı', desc: 'Kararsız kaldığınız akşamlar için anında 3 aşamalı İstanbul planı + dönebilen karar çarkı!' },
+      { tab: 'lovewall', kind: 'extra', ico: '💌', tag: '☁️ Ortak Bulut Panosu', title: 'Fatih & Doğa Aşk Panosu', desc: 'İki cihazdan anlık senkronize olan ortak anı, dilek ve tatlı not panonuz!' },
+    ];
+    let filter = 'all';
+    function drawHome() {
+      const shown = filter === 'all' ? cards : cards.filter(c => c.kind === filter);
+      view.innerHTML = `
+        <div class="home-hero">
+          <div>
+            <h2>SERAYFATİHLAND ARENA 💘</h2>
+            <p>15 modluk saf 2P oyun &amp; çift stüdyosu! Oturum Skoru: <b>💙 Fatih ${arenaScore.fatih} — ${arenaScore.doga} Doğa 💖</b></p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn ${filter === 'all' ? 'btn-primary' : ''}" data-hf="all">✨ Tümü (15)</button>
+            <button class="btn ${filter === 'game' ? 'btn-primary' : ''}" data-hf="game">🎮 Saf Oyunlar (11)</button>
+            <button class="btn ${filter === 'extra' ? 'btn-primary' : ''}" data-hf="extra">❤️ Test &amp; Sohbet (4)</button>
+            <button class="btn btn-gold" id="btn-quick-random">🎲 Rastgele Oyun</button>
+          </div>
+        </div>
+        <div class="game-grid">
+          ${shown.map(c => `
+            <div class="game-card" data-open="${c.tab}">
+              <div class="gc-icon">${c.ico}</div>
+              <div class="gc-tag">${c.tag}</div>
+              <h3>${c.title}</h3>
+              <p>${c.desc}</p>
+              <span style="color:var(--gold);font-size:12.5px;font-weight:800;">Oyna →</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      view.querySelectorAll('[data-open]').forEach(el => { el.onclick = () => setTab(el.dataset.open); });
+      view.querySelectorAll('[data-hf]').forEach(el => { el.onclick = () => { filter = el.dataset.hf; beep(520, 0.04); drawHome(); }; });
+      document.getElementById('btn-quick-random').onclick = () => {
+        const gOnly = cards.filter(c => c.kind === 'game');
+        setTab(gOnly[Math.floor(Math.random() * gOnly.length)].tab);
+      };
+    }
+    drawHome();
+  }
+
+  // --- 0A) ⚡ REFLEKS DÜELLOSU (2P AYNI EKRAN • MİLİSANİYE ÖLÇERLİ) ---
+  function renderReflexDuel() {
+    let fPts = 0, dPts = 0, phase = 'idle'; // 'idle' | 'wait' | 'go' | 'round_end'
+    let goTime = 0, waitTimeout = null, msg = 'Hazır olduğunuzda "Turu Başlat"a basın! Fatih: [A] veya Sol Panel • Doğa: [L] veya Sağ Panel.';
+
+    function clearWait() { if (waitTimeout) { clearTimeout(waitTimeout); waitTimeout = null; } }
+
+    function triggerPress(who) {
+      if (phase === 'wait') {
+        clearWait();
+        phase = 'round_end';
+        const winner = who === 'fatih' ? 'doga' : 'fatih';
+        if (winner === 'fatih') fPts++; else dPts++;
+        beep(180, 0.25, 'sawtooth', 0.12);
+        msg = `🚨 ${who === 'fatih' ? 'Fatih' : 'Doğa'} ERKEN BASTI! Puan ${winner === 'fatih' ? '💙 Fatih' : '💖 Doğa'}’nın!`;
+        checkMatchEnd();
+      } else if (phase === 'go') {
+        phase = 'round_end';
+        const ms = Math.max(1, Math.round(performance.now() - goTime));
+        if (who === 'fatih') fPts++; else dPts++;
+        fanfare();
+        msg = `⚡ ${who === 'fatih' ? '💙 FATİH' : '💖 DOĞA'} KAZANDI! Tepki Süresi: ${ms} ms!`;
+        checkMatchEnd();
+      }
+    }
+
+    function checkMatchEnd() {
+      if (fPts >= 3 || dPts >= 3) {
+        const champ = fPts >= 3 ? 'fatih' : 'doga';
+        addArenaWin(champ); addComplete();
+        msg += ` 🏆 MAÇ ŞAMPİYONU: ${champ === 'fatih' ? '💙 FATİH' : '💖 DOĞA'}!`;
+      }
+      render();
+    }
+
+    const onKey = (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'a') triggerPress('fatih');
+      else if (k === 'l') triggerPress('doga');
+    };
+    window.addEventListener('keydown', onKey);
+    registerCleanup(() => { clearWait(); window.removeEventListener('keydown', onKey); });
+
+    function render() {
+      const matchOver = fPts >= 3 || dPts >= 3;
+      const bg = phase === 'go' ? 'linear-gradient(135deg,#059669,#10b981)' : (phase === 'wait' ? 'linear-gradient(135deg,#991b1b,#dc2626)' : 'rgba(255,255,255,0.05)');
+      view.innerHTML = `
+        <div class="stage-box" style="text-align:center;">
+          <div class="stage-head">
+            <h2>⚡ 2P Refleks Düellosu (İlk 3 Kazanır)</h2>
+            <span class="pill">💙 Fatih: ${fPts} — ${dPts} :Doğa 💖</span>
+          </div>
+          <div style="padding:26px 16px;border-radius:18px;background:${bg};border:2px solid rgba(255,255,255,0.2);margin:12px 0;transition:background 0.12s;">
+            <div style="font-size:28px;font-weight:900;color:#fff;">
+              ${phase === 'wait' ? '🔴 BEKLE... YEŞİL OLUNCA BAS!' : phase === 'go' ? '🟢 ŞİMDİ BAS!!' : msg}
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0;">
+            <button id="rf-fatih" style="padding:34px 12px;border-radius:16px;border:2px solid #38bdf8;background:rgba(56,189,248,0.16);color:#fff;font-size:18px;font-weight:900;cursor:pointer;">💙 FATİH BAS<br><small style="opacity:0.8;">(Klavye: A)</small></button>
+            <button id="rf-doga" style="padding:34px 12px;border-radius:16px;border:2px solid #f43f5e;background:rgba(244,63,94,0.16);color:#fff;font-size:18px;font-weight:900;cursor:pointer;">💖 DOĞA BAS<br><small style="opacity:0.8;">(Klavye: L)</small></button>
+          </div>
+          ${phase !== 'wait' && phase !== 'go' ? `
+            <button class="btn btn-primary" id="rf-start">${matchOver ? '🔄 Yeni Maç Başlat' : '▶️ Turu Başlat!'}</button>
+          ` : ''}
+        </div>
+      `;
+      document.getElementById('rf-fatih').onpointerdown = () => triggerPress('fatih');
+      document.getElementById('rf-doga').onpointerdown = () => triggerPress('doga');
+      const stBtn = document.getElementById('rf-start');
+      if (stBtn) {
+        stBtn.onclick = () => {
+          if (matchOver) { fPts = 0; dPts = 0; }
+          phase = 'wait'; beep(440, 0.06); render();
+          waitTimeout = setTimeout(() => {
+            phase = 'go'; goTime = performance.now(); beep(880, 0.12, 'triangle', 0.12); render();
+          }, 1400 + Math.random() * 2800);
+        };
+      }
+    }
+    render();
+  }
+
+  // --- 0B) 🎯 KELİME ZİNCİRİ (8 SN SON HARF YARIŞI) ---
+  function renderWordChain() {
+    const STARTERS = ['İSTANBUL', 'KAHVE', 'YILBAŞI', 'GALATA', 'VAPUR', 'PİYANO', 'KARAVAN', 'KRUVASAN'];
+    let used = [STARTERS[Math.floor(Math.random() * STARTERS.length)]];
+    let turn = 'fatih', timeLeft = 8.0, timerId = null, running = false, statusMsg = '';
+
+    function stopT() { if (timerId) { clearInterval(timerId); timerId = null; } running = false; }
+    registerCleanup(stopT);
+
+    function startTurnTimer() {
+      stopT(); timeLeft = 8.0; running = true;
+      timerId = setInterval(() => {
+        timeLeft = Math.max(0, timeLeft - 0.1);
+        const bar = document.getElementById('wc-bar');
+        const num = document.getElementById('wc-num');
+        if (bar) { bar.style.width = `${(timeLeft / 8.0) * 100}%`; bar.style.background = timeLeft < 2.5 ? '#f43f5e' : '#4ade80'; }
+        if (num) num.textContent = `${timeLeft.toFixed(1)} sn`;
+        if (timeLeft <= 0) {
+          stopT();
+          const winner = turn === 'fatih' ? 'doga' : 'fatih';
+          addArenaWin(winner); addComplete();
+          beep(170, 0.35, 'sawtooth', 0.12);
+          statusMsg = `⏰ SÜRE BİTTİ! ${turn === 'fatih' ? 'Fatih' : 'Doğa'} elendi — Kazanan: ${winner === 'fatih' ? '💙 FATİH' : '💖 DOĞA'}! (Zincir: ${used.length} kelime)`;
+          render();
+        }
+      }, 100);
+    }
+
+    function submitWord() {
+      const inp = document.getElementById('wc-inp');
+      if (!inp) return;
+      const w = inp.value.trim().toLocaleUpperCase('tr-TR');
+      if (w.length < 2) { statusMsg = 'En az 2 harfli bir kelime yaz!'; render(); return; }
+      const lastWord = used[used.length - 1];
+      const needChar = lastWord[lastWord.length - 1];
+      if (w[0] !== needChar) { beep(240, 0.1); statusMsg = `❌ "${needChar}" harfiyle başlamalı!`; render(); return; }
+      if (used.includes(w)) { beep(240, 0.1); statusMsg = `❌ "${w}" daha önce kullanıldı!`; render(); return; }
+      used.push(w);
+      turn = turn === 'fatih' ? 'doga' : 'fatih';
+      statusMsg = '';
+      beep(680, 0.08, 'triangle');
+      startTurnTimer();
+      render();
+      const nextInp = document.getElementById('wc-inp');
+      if (nextInp) nextInp.focus();
+    }
+
+    function render() {
+      const lastWord = used[used.length - 1];
+      const needChar = lastWord[lastWord.length - 1];
+      const gameOver = statusMsg.startsWith('⏰');
+      view.innerHTML = `
+        <div class="stage-box" style="text-align:center;">
+          <div class="stage-head">
+            <h2>🎯 Kelime Zinciri (8 Sn Son Harf)</h2>
+            <span class="pill">🔗 Zincir: ${used.length} Kelime</span>
+          </div>
+          <div style="font-size:14px;color:var(--gold);font-weight:800;margin-bottom:6px;">
+            Sıra: ${turn === 'fatih' ? '💙 Fatih' : '💖 Doğa'} — <span style="font-size:18px;color:#4ade80;">“${needChar}”</span> harfiyle yeni kelime yaz!
+          </div>
+          <div style="font-size:30px;font-weight:900;letter-spacing:2px;margin:8px 0;">
+            ${lastWord.slice(0, -1)}<span style="color:#4ade80;text-decoration:underline;">${needChar}</span>
+          </div>
+          <div style="max-width:440px;margin:10px auto;">
+            <div style="height:14px;border-radius:10px;background:rgba(255,255,255,0.1);overflow:hidden;">
+              <div id="wc-bar" style="height:100%;width:${(timeLeft / 8.0) * 100}%;background:${timeLeft < 2.5 ? '#f43f5e' : '#4ade80'};"></div>
+            </div>
+            <div id="wc-num" style="font-size:20px;font-weight:900;margin-top:4px;">${timeLeft.toFixed(1)} sn</div>
+          </div>
+          ${statusMsg ? `<p style="color:${gameOver ? '#ffd166' : '#fda4af'};font-weight:800;margin:8px 0;">${statusMsg}</p>` : ''}
+          ${!gameOver ? `
+            <div style="display:flex;gap:8px;justify-content:center;max-width:440px;margin:12px auto;">
+              <input id="wc-inp" type="text" placeholder="${needChar} ile başlayan kelime..." autocomplete="off" style="flex:1;padding:12px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,0.35);color:#fff;font-size:16px;font-weight:700;" />
+              <button class="btn btn-primary" id="wc-go">Gönder</button>
+            </div>
+          ` : `<button class="btn btn-primary" id="wc-restart" style="margin-top:10px;">🔄 Yeni Zincir Başlat</button>`}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:14px;">
+            ${used.slice(-10).map(u => `<span class="pill" style="font-size:12px;">${u}</span>`).join('')}
+          </div>
+        </div>
+      `;
+      if (!gameOver) {
+        document.getElementById('wc-go').onclick = submitWord;
+        const inp = document.getElementById('wc-inp');
+        inp.onkeydown = (e) => { if (e.key === 'Enter') submitWord(); };
+        if (!running && used.length === 1) startTurnTimer();
+      } else {
+        document.getElementById('wc-restart').onclick = () => {
+          used = [STARTERS[Math.floor(Math.random() * STARTERS.length)]];
+          turn = 'fatih'; statusMsg = ''; startTurnTimer(); render();
+        };
+      }
+    }
+    render();
+  }
+
+  // --- 0C) 🧠 HIZLI ÇİFT TRİVİA (15 SN & 50:50 JOKERLİ) ---
+  function renderTrivia() {
+    const qs = [...D.TRIVIA_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10);
+    let idx = 0, turn = 'fatih', fPts = 0, dPts = 0, timeLeft = 15, timerId = null, answered = false, pickedIdx = -1, eliminated = [];
+
+    function stopT() { if (timerId) { clearInterval(timerId); timerId = null; } }
+    registerCleanup(stopT);
+
+    function startQ() {
+      stopT(); timeLeft = 15; answered = false; pickedIdx = -1; eliminated = [];
+      timerId = setInterval(() => {
+        timeLeft--;
+        const el = document.getElementById('tr-time');
+        if (el) el.textContent = `⏱️ ${timeLeft} sn`;
+        if (timeLeft <= 0) { stopT(); answered = true; beep(200, 0.25, 'sawtooth'); render(); }
+      }, 1000);
+      render();
+    }
+
+    function render() {
+      if (idx >= qs.length) {
+        stopT();
+        const winner = fPts > dPts ? 'fatih' : (dPts > fPts ? 'doga' : null);
+        if (winner) addArenaWin(winner);
+        addComplete(); fanfare();
+        view.innerHTML = `
+          <div class="stage-box" style="text-align:center;">
+            <h2>🧠 Hızlı Çift Trivia Bitti!</h2>
+            <p style="font-size:20px;font-weight:900;color:var(--gold);margin:12px 0;">💙 Fatih: ${fPts} — ${dPts} :Doğa 💖</p>
+            <p style="color:var(--muted);margin-bottom:16px;">${winner ? `🏆 Kazanan: ${winner === 'fatih' ? '💙 Fatih' : '💖 Doğa'}!` : '🤝 Berabere — İkiniz de dahisiniz!'}</p>
+            <button class="btn btn-primary" id="tr-again">🔄 Yeni 10 Soru</button>
+          </div>
+        `;
+        document.getElementById('tr-again').onclick = () => renderTrivia();
+        return;
+      }
+      const q = qs[idx];
+      view.innerHTML = `
+        <div class="stage-box">
+          <div class="stage-head">
+            <h2>🧠 Hızlı Çift Trivia (${idx + 1}/${qs.length})</h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span class="pill" id="tr-time">⏱️ ${timeLeft} sn</span>
+              <span class="pill">💙 ${fPts} — ${dPts} 💖</span>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+            <span class="pill">${q.cat} • Sıra: ${turn === 'fatih' ? '💙 Fatih' : '💖 Doğa'}</span>
+            ${!answered && !eliminated.length ? `<button class="btn btn-sm btn-gold" id="tr-50">🃏 50:50 Joker</button>` : ''}
+          </div>
+          <div style="font-size:19px;font-weight:800;padding:18px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--border);margin-bottom:14px;">${q.q}</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;">
+            ${q.opts.map((o, i) => {
+              const hidden = eliminated.includes(i);
+              let bg = 'rgba(255,255,255,0.06)';
+              if (answered && i === q.ans) bg = 'rgba(74,222,128,0.28)';
+              else if (answered && i === pickedIdx) bg = 'rgba(244,63,94,0.28)';
+              return `<button data-to="${i}" ${answered || hidden ? 'disabled' : ''} style="padding:14px;border-radius:12px;border:1px solid var(--border);background:${bg};color:#fff;font-weight:700;text-align:left;cursor:pointer;opacity:${hidden ? 0.2 : 1};">${['A', 'B', 'C', 'D'][i]}) ${o}</button>`;
+            }).join('')}
+          </div>
+          ${answered ? `<div style="text-align:center;margin-top:16px;"><button class="btn btn-primary" id="tr-next">➡️ Sıradaki Soru</button></div>` : ''}
+        </div>
+      `;
+      const btn50 = document.getElementById('tr-50');
+      if (btn50) {
+        btn50.onclick = () => {
+          const wrongs = [0, 1, 2, 3].filter(i => i !== q.ans).sort(() => Math.random() - 0.5).slice(0, 2);
+          eliminated = wrongs; beep(600, 0.07); render();
+        };
+      }
+      view.querySelectorAll('[data-to]').forEach(b => {
+        b.onclick = () => {
+          if (answered) return;
+          stopT(); answered = true; pickedIdx = Number(b.dataset.to);
+          if (pickedIdx === q.ans) {
+            if (turn === 'fatih') fPts++; else dPts++;
+            fanfare();
+          } else { beep(220, 0.16); }
+          render();
+        };
+      });
+      const nxt = document.getElementById('tr-next');
+      if (nxt) nxt.onclick = () => { idx++; turn = turn === 'fatih' ? 'doga' : 'fatih'; startQ(); };
+    }
+    startQ();
+  }
+
+  // --- 1) 📡 ZİHİN DALGASI (WAVELENGTH TELEPATİ SPEKTRUMU) ---
+  function renderWavelength() {
+    let idx = Math.floor(Math.random() * D.WAVELENGTH_SPECTRUMS.length);
+    let target = 15 + Math.floor(Math.random() * 70);
+    let phase = 'clue';
+    let clue = '';
+    let guess = 50;
+    let totalPts = 0, rounds = 0;
+
+    function nextRound() {
+      idx = (idx + 1 + Math.floor(Math.random() * 3)) % D.WAVELENGTH_SPECTRUMS.length;
+      target = 12 + Math.floor(Math.random() * 76);
+      phase = 'clue'; clue = ''; guess = 50;
+      render();
+    }
+
+    function buildRadarSvg(showTarget, needleVal) {
+      const cx = 160, cy = 152, r = 128;
+      const toXY = (pct, rad) => {
+        const a = Math.PI - (pct / 100) * Math.PI;
+        return [cx + Math.cos(a) * rad, cy - Math.sin(a) * rad];
+      };
+      const wedge = (p1, p2, col) => {
+        const a1 = Math.max(0, Math.min(100, p1)), a2 = Math.max(0, Math.min(100, p2));
+        const [x1, y1] = toXY(a1, r), [x2, y2] = toXY(a2, r);
+        return `<path d="M ${cx} ${cy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${col}" />`;
+      };
+      const [nx, ny] = toXY(needleVal, r - 6);
+      return `
+        <svg viewBox="0 0 320 172" style="width:100%;max-width:340px;display:block;margin:8px auto;">
+          <defs>
+            <linearGradient id="wlGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#0284c7" />
+              <stop offset="50%" stop-color="#7c3aed" />
+              <stop offset="100%" stop-color="#e11d48" />
+            </linearGradient>
+          </defs>
+          <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="url(#wlGrad)" opacity="0.32" stroke="rgba(255,255,255,0.25)" stroke-width="2" />
+          ${showTarget ? wedge(target - 22, target + 22, 'rgba(251,146,60,0.35)') : ''}
+          ${showTarget ? wedge(target - 14, target + 14, 'rgba(250,204,21,0.55)') : ''}
+          ${showTarget ? wedge(target - 6, target + 6, 'rgba(74,222,128,0.92)') : ''}
+          <line id="wl-needle" x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="#fff" stroke-width="4.5" stroke-linecap="round" />
+          <circle cx="${cx}" cy="${cy}" r="9" fill="#ffd166" stroke="#fff" stroke-width="2.5" />
+        </svg>
+      `;
+    }
+
+    function render() {
+      const [leftLbl, rightLbl] = D.WAVELENGTH_SPECTRUMS[idx];
+      const diff = Math.abs(guess - target);
+      const pts = diff <= 6 ? 4 : (diff <= 14 ? 3 : (diff <= 22 ? 2 : 0));
+
+      view.innerHTML = `
+        <div class="stage-box">
+          <div class="stage-head">
+            <div>
+              <h2>📡 Zihin Dalgası (180° Radar Kadranı)</h2>
+              <small style="color:var(--muted);">İpucu veren gizli yeşil bölgeye göre ipucu yazar, eşi radar ibresini tam üstüne getirir!</small>
+            </div>
+            <span class="pill">🎯 Toplam: ${totalPts} Puan (${rounds} Tur)</span>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;gap:12px;margin:12px 0;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--border);font-weight:800;">
+            <span style="color:#7dd3fc;">⬅️ ${leftLbl}</span>
+            <span style="color:#fda4af;text-align:right;">${rightLbl} ➡️</span>
+          </div>
+
+          ${phase === 'clue' ? `
+            <div style="margin:14px 0;text-align:center;">
+              <div style="font-size:13px;color:var(--gold);font-weight:700;">🔒 Sadece İpucu Veren Baksın — Gizli Hedef: <b>${target} / 100</b></div>
+              ${buildRadarSvg(true, target)}
+              <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+                <input id="wl-clue" type="text" placeholder="Örn: Orta şekerli Türk kahvesi, 2. buluşma..." style="flex:1;min-width:200px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(0,0,0,0.3);color:#fff;font-size:14px;" />
+                <button class="btn btn-primary" id="wl-lock">🔒 İpucunu Kilitle &amp; Eşine Ver</button>
+                <button class="btn" id="wl-skip">🔄 Yeni Eksen</button>
+              </div>
+            </div>
+          ` : phase === 'guess' ? `
+            <div style="text-align:center;margin:14px 0;">
+              <div style="font-size:13px;color:var(--muted);">İpucu Verenin Kelimesi:</div>
+              <div style="font-size:24px;font-weight:900;color:var(--gold);margin:4px 0 6px;">“${clue}”</div>
+              ${buildRadarSvg(false, guess)}
+              <input id="wl-slider" type="range" min="0" max="100" value="${guess}" style="width:100%;max-width:360px;accent-color:#f43f5e;cursor:pointer;" />
+              <div style="font-size:14px;font-weight:800;margin:6px 0 14px;">İbre Açısı: <span id="wl-val" style="color:var(--gold);">${guess}</span> / 100</div>
+              <button class="btn btn-primary" id="wl-reveal">✨ İbreyi Kilitle &amp; Sonucu Gör!</button>
+            </div>
+          ` : `
+            <div style="margin:14px 0;text-align:center;">
+              <div style="font-size:20px;font-weight:900;color:${pts >= 3 ? '#4ade80' : (pts === 2 ? '#ffd166' : '#fda4af')};margin-bottom:6px;">
+                ${pts === 4 ? '🎯 TAM İSABET! (+4 Puan — Saf Telepati!)' : pts === 3 ? '🔥 ÇOK YAKIN! (+3 Puan)' : pts === 2 ? '👏 İYİ DENEME! (+2 Puan)' : '😅 Iskaladınız! (0 Puan — Ama iyi sohbet çıkar!)'}
+              </div>
+              ${buildRadarSvg(true, guess)}
+              <p style="color:var(--muted);font-size:13px;">İpucu: <b>“${clue}”</b> • Hedef: <b>${target}</b> • Tahmin: <b>${guess}</b> (Fark: ${diff})</p>
+              <button class="btn btn-primary" id="wl-next" style="margin-top:12px;">➡️ Sıradaki Tur (Rol Değişin!)</button>
+            </div>
+          `}
+        </div>
+      `;
+
+      if (phase === 'clue') {
+        const inp = document.getElementById('wl-clue');
+        const lock = () => {
+          const val = inp.value.trim();
+          if (!val) { alert('Önce kısa bir ipucu yaz!'); return; }
+          clue = val; phase = 'guess'; beep(620, 0.08); render();
+        };
+        document.getElementById('wl-lock').onclick = lock;
+        inp.onkeydown = (e) => { if (e.key === 'Enter') lock(); };
+        document.getElementById('wl-skip').onclick = () => { beep(440, 0.05); nextRound(); };
+      } else if (phase === 'guess') {
+        const sl = document.getElementById('wl-slider');
+        const valEl = document.getElementById('wl-val');
+        const needle = document.getElementById('wl-needle');
+        sl.oninput = () => {
+          guess = Number(sl.value);
+          valEl.textContent = guess;
+          if (needle) {
+            const a = Math.PI - (guess / 100) * Math.PI;
+            needle.setAttribute('x2', (160 + Math.cos(a) * 122).toFixed(1));
+            needle.setAttribute('y2', (152 - Math.sin(a) * 122).toFixed(1));
+          }
+        };
+        document.getElementById('wl-reveal').onclick = () => {
+          const d = Math.abs(guess - target);
+          const p = d <= 6 ? 4 : (d <= 14 ? 3 : (d <= 22 ? 2 : 0));
+          totalPts += p; rounds++;
+          if (p >= 3) fanfare(); else beep(380, 0.12);
+          if (rounds === 3) addComplete();
+          phase = 'result'; render();
+        };
+      } else {
+        document.getElementById('wl-next').onclick = () => nextRound();
+      }
+    }
+    render();
+  }
+
+  // --- 2) 🎬 EMOJİ SİNEMA & ŞARKI TAHMİNİ ---
+  function renderEmojiGame() {
+    const list = [...D.EMOJI_PUZZLES].sort(() => Math.random() - 0.5);
+    let idx = 0, showHint = false, revealed = false, fatihPts = 0, dogaPts = 0;
+
+    function render() {
+      const item = list[idx % list.length];
+      view.innerHTML = `
+        <div class="stage-box" style="text-align:center;">
+          <div class="stage-head">
+            <h2>🎬 Emoji Sinema &amp; Şarkı Tahmini</h2>
+            <span class="pill">💙 Fatih: ${fatihPts} • 💖 Doğa: ${dogaPts}</span>
+          </div>
+          <span class="pill" style="margin-bottom:10px;display:inline-block;">${item.cat} • Soru ${(idx % list.length) + 1} / ${list.length}</span>
+          <div style="font-size:44px;letter-spacing:8px;padding:24px 14px;margin:12px auto;max-width:520px;border-radius:18px;background:rgba(255,255,255,0.06);border:1px solid var(--border);">${item.e}</div>
+          ${showHint ? `<p style="color:var(--gold);font-size:14px;margin:8px 0;">💡 İpucu: ${item.hint}</p>` : ''}
+          ${revealed ? `
+            <div style="margin:14px 0;padding:14px;border-radius:14px;background:rgba(74,222,128,0.14);border:1px solid rgba(74,222,128,0.35);">
+              <div style="font-size:20px;font-weight:900;color:#4ade80;">✅ ${item.ans}</div>
+              <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap;">
+                <button class="btn btn-primary" id="em-f">💙 Fatih Bildi (+1)</button>
+                <button class="btn btn-gold" id="em-d">💖 Doğa Bildi (+1)</button>
+                <button class="btn" id="em-n">➡️ Kimse Bilemedi</button>
+              </div>
+            </div>
+          ` : `
+            <div style="display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap;">
+              <button class="btn" id="em-hint">💡 İpucu Göster</button>
+              <button class="btn btn-primary" id="em-rev">👀 Cevabı Aç</button>
+            </div>
+          `}
+        </div>
+      `;
+      const goNext = () => { idx++; showHint = false; revealed = false; if (idx === 5) addComplete(); render(); };
+      if (!revealed) {
+        document.getElementById('em-hint').onclick = () => { showHint = true; beep(520, 0.06); render(); };
+        document.getElementById('em-rev').onclick = () => { revealed = true; beep(680, 0.08); render(); };
+      } else {
+        document.getElementById('em-f').onclick = () => { fatihPts++; fanfare(); goNext(); };
+        document.getElementById('em-d').onclick = () => { dogaPts++; fanfare(); goNext(); };
+        document.getElementById('em-n').onclick = () => { beep(340, 0.08); goNext(); };
+      }
+    }
+    render();
+  }
+
+  // --- 3) ⏱️ 5 SANİYE KURALI (ÇİFT VERSİYONU) ---
+  function renderFiveSec() {
+    const deck = [...D.FIVE_SEC_PROMPTS].sort(() => Math.random() - 0.5);
+    let idx = 0, turn = 'fatih', fScore = 0, dScore = 0, timerId = null, timeLeft = 5.0, running = false;
+
+    function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } running = false; }
+
+    function render() {
+      const q = deck[idx % deck.length];
+      const who = turn === 'fatih' ? '💙 Fatih' : '💖 Doğa';
+      const pct = Math.max(0, Math.min(100, (timeLeft / 5.0) * 100));
+      view.innerHTML = `
+        <div class="stage-box" style="text-align:center;">
+          <div class="stage-head">
+            <h2>⏱️ 5 Saniye Kuralı</h2>
+            <span class="pill">💙 Fatih: ${fScore} • 💖 Doğa: ${dScore}</span>
+          </div>
+          <div style="font-size:13px;color:var(--gold);font-weight:800;margin-bottom:8px;">Sıra: ${who} — 5 saniyede 3 şey say!</div>
+          <div style="font-size:21px;font-weight:800;padding:22px 16px;margin:10px auto;max-width:560px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid var(--border);">“${q}”</div>
+          <div style="max-width:420px;margin:14px auto;">
+            <div style="height:16px;border-radius:10px;background:rgba(255,255,255,0.1);overflow:hidden;">
+              <div id="fs-bar" style="height:100%;width:${pct}%;background:${timeLeft < 1.8 ? '#f43f5e' : '#4ade80'};transition:width 0.08s linear;"></div>
+            </div>
+            <div id="fs-num" style="font-size:28px;font-weight:900;margin-top:6px;color:${timeLeft < 1.8 ? '#fda4af' : '#fff'};">${timeLeft.toFixed(1)} sn</div>
+          </div>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+            ${!running ? `<button class="btn btn-primary" id="fs-start">▶️ 5 Saniyeyi Başlat!</button>` : `<button class="btn" id="fs-stop">⏹️ Durdur</button>`}
+            <button class="btn btn-gold" id="fs-win">✅ 3'ünü de Saydı (+1)</button>
+            <button class="btn" id="fs-fail">❌ Süre Bitti / Pas</button>
+          </div>
+        </div>
+      `;
+      const next = (won) => {
+        stopTimer();
+        if (won) { if (turn === 'fatih') fScore++; else dScore++; fanfare(); } else beep(240, 0.14);
+        turn = turn === 'fatih' ? 'doga' : 'fatih';
+        idx++; timeLeft = 5.0;
+        if (idx === 6) addComplete();
+        render();
+      };
+      if (!running) {
+        document.getElementById('fs-start').onclick = () => {
+          stopTimer(); timeLeft = 5.0; running = true; beep(660, 0.07);
+          render();
+          timerId = setInterval(() => {
+            timeLeft = Math.max(0, timeLeft - 0.1);
+            const bar = document.getElementById('fs-bar');
+            const num = document.getElementById('fs-num');
+            if (bar) { bar.style.width = `${(timeLeft / 5.0) * 100}%`; bar.style.background = timeLeft < 1.8 ? '#f43f5e' : '#4ade80'; }
+            if (num) num.textContent = `${timeLeft.toFixed(1)} sn`;
+            if (timeLeft <= 0) { stopTimer(); beep(180, 0.35, 'sawtooth', 0.12); render(); }
+          }, 100);
+          registerCleanup(stopTimer);
+        };
+      } else {
+        document.getElementById('fs-stop').onclick = () => { stopTimer(); render(); };
+      }
+      document.getElementById('fs-win').onclick = () => next(true);
+      document.getElementById('fs-fail').onclick = () => next(false);
+    }
+    registerCleanup(stopTimer);
+    render();
+  }
+
+  // --- 4) 🔐 ŞİFRE ÇÖZ: ORTAK KELİME (CO-OP KELİME ÇAĞRIŞIMI) ---
+  function renderCodename() {
+    const words = [...D.CODENAME_WORDS].sort(() => Math.random() - 0.5);
+    let idx = 0, phase = 'clue', clues = [], tries = 3, streak = 0, feedback = '';
+
+    function nextWord() {
+      idx++; phase = 'clue'; clues = []; tries = 3; feedback = '';
+      render();
+    }
+
+    function render() {
+      const target = words[idx % words.length];
+      view.innerHTML = `
+        <div class="stage-box" style="text-align:center;">
+          <div class="stage-head">
+            <h2>🔐 Şifre Çöz: Ortak Kelime</h2>
+            <span class="pill">🔥 Seri: ${streak}</span>
+          </div>
+          <span class="pill" style="margin-bottom:10px;display:inline-block;">Kategori: ${target.cat}</span>
+          ${phase === 'clue' ? `
+            <p style="color:var(--muted);font-size:13px;">🔒 Sadece İpucu Veren baksın! Aşağıdaki gizli kelimeyi (kendisini kullanmadan) 3 tek-kelimelik çağrışımla anlat:</p>
+            <div style="font-size:30px;font-weight:900;color:var(--gold);letter-spacing:3px;padding:16px;margin:10px auto;max-width:340px;border-radius:14px;background:rgba(255,209,102,0.12);border:1px solid rgba(255,209,102,0.4);">${target.w}</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;max-width:500px;margin:14px auto;">
+              <input id="cn-1" type="text" placeholder="1. İpucu kelimesi" style="padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.3);color:#fff;" />
+              <input id="cn-2" type="text" placeholder="2. İpucu kelimesi" style="padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.3);color:#fff;" />
+              <input id="cn-3" type="text" placeholder="3. İpucu kelimesi" style="padding:10px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.3);color:#fff;" />
+            </div>
+            <button class="btn btn-primary" id="cn-lock">🔒 Şifreyi Kilitle &amp; Eşine Ver</button>
+          ` : phase === 'guess' ? `
+            <p style="color:var(--muted);font-size:13px;">Eşinin bıraktığı 3 çağrışım kelimesine bak ve gizli şifreyi çöz! (Kalan hak: <b>${tries}</b>)</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0;">
+              ${clues.map((c, i) => `<span style="padding:10px 18px;border-radius:999px;background:rgba(232,72,101,0.2);border:1px solid rgba(232,72,101,0.45);font-weight:800;font-size:15px;">${i + 1}. ${c}</span>`).join('')}
+            </div>
+            ${feedback ? `<p style="color:#fda4af;font-weight:700;">${feedback}</p>` : ''}
+            <div style="display:flex;gap:8px;justify-content:center;max-width:420px;margin:12px auto;">
+              <input id="cn-ans" type="text" placeholder="Tahminin..." style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,0.3);color:#fff;" />
+              <button class="btn btn-primary" id="cn-try">🔍 Dene</button>
+            </div>
+            <button class="btn btn-sm" id="cn-giveup" style="margin-top:8px;">🏳️ Pes Et &amp; Cevabı Gör</button>
+          ` : `
+            <div style="font-size:22px;font-weight:900;color:${tries > 0 ? '#4ade80' : '#fda4af'};margin:14px 0;">
+              ${tries > 0 ? `🎉 ŞİFRE ÇÖZÜLDÜ: ${target.w}!` : `🔒 Şifre: ${target.w}`}
+            </div>
+            <button class="btn btn-primary" id="cn-next">➡️ Yeni Gizli Kelime</button>
+          `}
+        </div>
+      `;
+      if (phase === 'clue') {
+        document.getElementById('cn-lock').onclick = () => {
+          const c1 = document.getElementById('cn-1').value.trim();
+          const c2 = document.getElementById('cn-2').value.trim();
+          const c3 = document.getElementById('cn-3').value.trim();
+          clues = [c1, c2, c3].filter(Boolean);
+          if (!clues.length) { alert('En az 1 ipucu kelimesi yaz!'); return; }
+          phase = 'guess'; beep(600, 0.08); render();
+        };
+      } else if (phase === 'guess') {
+        document.getElementById('cn-try').onclick = () => {
+          const g = document.getElementById('cn-ans').value.trim().toLocaleUpperCase('tr-TR');
+          if (!g) return;
+          if (g === target.w.toLocaleUpperCase('tr-TR')) {
+            streak++; fanfare(); if (streak === 3) addComplete(); phase = 'result'; render();
+          } else {
+            tries--; beep(260, 0.1);
+            if (tries <= 0) { streak = 0; phase = 'result'; } else feedback = `❌ "${g}" değil, tekrar dene!`;
+            render();
+          }
+        };
+        document.getElementById('cn-giveup').onclick = () => { tries = 0; streak = 0; phase = 'result'; render(); };
+      } else {
+        document.getElementById('cn-next').onclick = () => nextWord();
+      }
+    }
+    render();
+  }
+
+  // --- 5) 2 OYUNCULU "BENİ NE KADAR TANIYORSUN?" DÜELLOSU ---
+  function renderDuelSetup() {
+    view.innerHTML = `
+      <div class="stage-box" style="text-align:center;">
+        <h2 style="margin-bottom:8px;">💘 Beni Ne Kadar Tanıyorsun? (2P Düello)</h2>
+        <p style="color:var(--muted);max-width:580px;margin:0 auto 20px;">6 soruluk gizli düello! Önce sorulan kişi kendi gerçek cevaplarını gizlice işaretler, sonra eşi tahmin eder. Yüksek skor yapan <b>Ödül Çarkı</b> hakkı kazanır!</p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" id="duel-fd">💙 Fatih Cevaplasın → 💖 Doğa Tahmin Etsin</button>
+          <button class="btn btn-gold" id="duel-df">💖 Doğa Cevaplasın → 💙 Fatih Tahmin Etsin</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('duel-fd').onclick = () => startDuel('Fatih', 'Doğa');
+    document.getElementById('duel-df').onclick = () => startDuel('Doğa', 'Fatih');
+  }
+
+  function startDuel(asker, guesser) {
+    const qs = [...D.DUEL_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 6);
+    const realAns = [], guessAns = [];
+    let phase = 1, idx = 0;
+
+    function render() {
+      if (idx >= qs.length) {
+        if (phase === 1) {
+          phase = 2; idx = 0;
+          view.innerHTML = `
+            <div class="stage-box" style="text-align:center;padding:38px 20px;">
+              <div style="font-size:48px;margin-bottom:10px;">🤫</div>
+              <h2>Telefonu ${guesser}'ya Ver!</h2>
+              <p style="color:var(--muted);margin:10px 0 22px;">${asker} kendi gerçek cevaplarını gizlice kaydetti. Bakalım ${guesser} kaç tanesini doğru tahmin edecek?</p>
+              <button class="btn btn-primary" id="duel-p2">🎯 Tahminlere Başla ${guesser}!</button>
+            </div>
+          `;
+          document.getElementById('duel-p2').onclick = render;
+          return;
+        }
+        fanfare(); addComplete();
+        let score = 0;
+        qs.forEach((_, i) => { if (realAns[i] === guessAns[i]) score++; });
+        const pct = Math.round((score / qs.length) * 100);
+        const prize = D.DUEL_PRIZES[Math.floor(Math.random() * D.DUEL_PRIZES.length)];
+        view.innerHTML = `
+          <div class="stage-box" style="text-align:center;">
+            <div class="pill" style="margin-bottom:8px;">💘 DÜELLO SONUCU</div>
+            <h2 style="font-size:32px;color:var(--gold);">${score} / ${qs.length} Doğru (%${pct})</h2>
+            <p style="color:#e2e8f0;margin:8px 0 14px;">${pct >= 67 ? `${guesser}, ${asker}'ı avucunun içi gibi tanıyor! 💖` : `Biraz sürprizler çıktı ama olsun, daha çok sohbet bahanesi 😂`}</p>
+            <div class="blind-now" style="margin-bottom:16px;">
+              <span>🎁 KAZANAN ÖDÜLÜ (${pct >= 50 ? guesser : asker} kazandı!)</span>
+              <strong>${prize}</strong>
+            </div>
+            <div class="cmp-list">
+              ${qs.map((q, i) => `
+                <div class="cmp-row ${realAns[i] === guessAns[i] ? 'match' : 'diff'}">
+                  <span style="flex:1;"><b>S${i + 1}:</b> ${q.q}</span>
+                  <span>${asker}: <b>${q.opts[realAns[i]]}</b> | Tahmin: <b>${q.opts[guessAns[i]]}</b></span>
+                </div>
+              `).join('')}
+            </div>
+            <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="duel-swap">🔄 Rolleri Değiştirip Rövanş Yap</button>
+              <button class="btn" id="duel-back">← Geri</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('duel-swap').onclick = () => startDuel(guesser, asker);
+        document.getElementById('duel-back').onclick = renderDuelSetup;
+        return;
+      }
+
+      const q = qs[idx];
+      view.innerHTML = `
+        <div class="stage-box">
+          <div class="stage-head">
+            <span class="pill">${phase === 1 ? `🤫 ${asker} Kendi Cevabını Seçiyor` : `🎯 ${guesser}, ${asker}'ı Tahmin Ediyor`} • ${idx + 1}/${qs.length}</span>
+            <button class="btn btn-sm" id="duel-exit">← Çık</button>
+          </div>
+          <h2 style="font-size:21px;line-height:1.4;">${q.q}</h2>
+          <div class="opt-list">
+            ${q.opts.map((o, oi) => `<button class="opt-btn" data-oi="${oi}">${o}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('duel-exit').onclick = renderDuelSetup;
+      view.querySelectorAll('[data-oi]').forEach(b => {
+        b.onclick = () => {
+          beep(640, 0.07, 'triangle');
+          if (phase === 1) realAns.push(Number(b.dataset.oi)); else guessAns.push(Number(b.dataset.oi));
+          idx++; render();
+        };
+      });
+    }
+    render();
+  }
+
+  // --- 6) PSİKOLOJİK İLİŞKİ & KİŞİLİK TESTLERİ ---
+  function renderTestsMenu() {
+    view.innerHTML = `
+      <div class="stage-box">
+        <div class="stage-head"><h2>❤️ İlişki &amp; Kişilik Testleri</h2></div>
+        <p style="color:var(--muted);margin-bottom:16px;">Gerçek çok eksenli analizlerle aşk dilinizi, çift arketipinizi ve İstanbul uyumunuzu keşfedin.</p>
+        <div class="pack-grid">
+          ${D.TESTS.map(t => `
+            <button class="pack-card" data-tid="${t.id}">
+              <div style="font-size:32px;">${t.icon}</div>
+              <strong>${t.title}</strong>
+              <small>${t.desc}</small>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    view.querySelectorAll('[data-tid]').forEach(b => {
+      b.onclick = () => startTest(D.TESTS.find(x => x.id === b.dataset.tid));
+    });
+  }
+
+  function startTest(test) {
+    const counts = {};
+    Object.keys(test.axes).forEach(k => counts[k] = 0);
+    let idx = 0;
+
+    function render() {
+      if (idx >= test.questions.length) {
+        fanfare(); addComplete();
+        const total = test.questions.length;
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        const topKey = sorted[0][0];
+        view.innerHTML = `
+          <div class="stage-box">
+            <div class="champ-box" style="margin-bottom:20px;">
+              <div class="pill" style="margin-bottom:8px;">${test.icon} ${test.title.toUpperCase()} SONUCUNUZ</div>
+              <h3>${test.axes[topKey]}</h3>
+              <p style="color:#e2e8f0;">Baskın profiliniz belirlendi! İşte tüm eksenlerdeki dağılımınız:</p>
+            </div>
+            ${sorted.map(([k, val]) => {
+              const pct = Math.round((val / total) * 100);
+              return `
+                <div class="bar-row">
+                  <div class="br-top"><span>${test.axes[k]}</span><span style="color:var(--gold);">%${pct}</span></div>
+                  <div class="bar-track"><i style="width:${Math.max(8, pct)}%"></i></div>
+                </div>
+              `;
+            }).join('')}
+            <div style="margin-top:20px;display:flex;gap:10px;justify-content:center;">
+              <button class="btn btn-primary" id="tst-again">🔄 Testi Tekrarla</button>
+              <button class="btn" id="tst-back">← Tüm Testler</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('tst-again').onclick = () => startTest(test);
+        document.getElementById('tst-back').onclick = renderTestsMenu;
+        return;
+      }
+
+      const q = test.questions[idx];
+      view.innerHTML = `
+        <div class="stage-box">
+          <div class="stage-head">
+            <span class="pill">${test.icon} ${test.title} • Soru ${idx + 1}/${test.questions.length}</span>
+            <button class="btn btn-sm" id="tst-exit">← Testler</button>
+          </div>
+          <h2 style="font-size:21px;line-height:1.4;">${q.q}</h2>
+          <div class="opt-list">
+            ${q.opts.map((o, oi) => `<button class="opt-btn" data-ax="${o.a}">${o.t}</button>`).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('tst-exit').onclick = renderTestsMenu;
+      view.querySelectorAll('[data-ax]').forEach(b => {
+        b.onclick = () => {
+          counts[b.dataset.ax] = (counts[b.dataset.ax] || 0) + 1;
+          beep(600, 0.06, 'triangle');
+          idx++; render();
+        };
+      });
+    }
+    render();
+  }
+
+  // --- 7) 48 DERİN & FLÖRTÖZ SOHBET KARTI ---
+  let convLevel = 'sweet';
+  let convIdx = 0;
+  function renderConvCards() {
+    const lvls = [
+      { id: 'sweet', lbl: '☕ Sıcak & Tatlı' },
+      { id: 'fun', lbl: '😂 Eğlenceli & İtiraflar' },
+      { id: 'deep', lbl: '🌌 Derin & Gelecek' },
+      { id: 'spicy', lbl: '🔥 Gece & Cesur' },
+    ];
+    const deck = D.CONV_CARDS[convLevel];
+    const q = deck[convIdx % deck.length];
+    view.innerHTML = `
+      <div class="stage-box" style="text-align:center;">
+        <h2 style="margin-bottom:12px;">🃏 Derin &amp; Flörtöz Sohbet Kartları</h2>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:16px;">
+          ${lvls.map(l => `<button class="btn btn-sm ${convLevel === l.id ? 'btn-primary' : ''}" data-clvl="${l.id}">${l.lbl}</button>`).join('')}
+        </div>
+        <div class="conv-card" id="conv-next-card">
+          <div class="cc-lvl">${lvls.find(x => x.id === convLevel).lbl} • Kart ${(convIdx % deck.length) + 1} / ${deck.length}</div>
+          <div class="cc-q">"${q}"</div>
+          <small style="color:#cbd5e1;">Yeni kart çekmek için karta tıkla →</small>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button class="btn btn-primary" id="btn-next-q">✨ Sonraki Kart</button>
+          <button class="btn" id="btn-rand-q">🎲 Karışık Çek</button>
+        </div>
+      </div>
+    `;
+    view.querySelectorAll('[data-clvl]').forEach(b => {
+      b.onclick = () => { convLevel = b.dataset.clvl; convIdx = 0; beep(520, 0.05); renderConvCards(); };
+    });
+    const next = () => { convIdx++; beep(680, 0.07, 'triangle'); renderConvCards(); };
+    document.getElementById('conv-next-card').onclick = next;
+    document.getElementById('btn-next-q').onclick = next;
+    document.getElementById('btn-rand-q').onclick = () => { convIdx = Math.floor(Math.random() * deck.length); beep(760, 0.07); renderConvCards(); };
+  }
+
+  // --- 8) İSTANBUL DATE PLANLAYICI & KARAR ÇARKI ---
+  let wheelPreset = 'dinner';
+  function renderPlanner() {
+    view.innerHTML = `
+      <div class="stage-box" style="margin-bottom:18px;">
+        <div class="stage-head"><h2>🌃 İstanbul Date Gecesi Planlayıcı</h2></div>
+        <div class="planner-form">
+          <select id="pl-mood">
+            <option value="romantic">💖 Romantik &amp; Şık</option>
+            <option value="fun">🎉 Eğlenceli &amp; Enerjik</option>
+            <option value="cozy">☕ Sakin &amp; Huzurlu</option>
+          </select>
+          <select id="pl-area">
+            <option value="beylikduzu">⛵ Beylikdüzü &amp; Marina</option>
+            <option value="bakirkoy">🌊 Bakırköy &amp; Florya</option>
+            <option value="bogaz">🌉 Boğaz / Karaköy / Bebek</option>
+            <option value="home">🏡 Evde Keyif</option>
+          </select>
+          <button class="btn btn-primary" id="btn-gen-plan">✨ Akşam Planı Oluştur</button>
+        </div>
+        <div id="plan-out"></div>
+      </div>
+
+      <div class="stage-box" style="text-align:center;">
+        <h2 style="margin-bottom:10px;">🎡 Kararsız Çiftler İçin Karar Çarkı</h2>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:14px;">
+          <button class="btn btn-sm ${wheelPreset === 'dinner' ? 'btn-primary' : ''}" data-wp="dinner">🍽️ Ne Yesek?</button>
+          <button class="btn btn-sm ${wheelPreset === 'activity' ? 'btn-primary' : ''}" data-wp="activity">✨ Ne Yapsak?</button>
+          <button class="btn btn-sm ${wheelPreset === 'whoPays' ? 'btn-primary' : ''}" data-wp="whoPays">💳 Kim Ismarlar?</button>
+        </div>
+        <div style="font-size:22px;margin-bottom:4px;">🔻</div>
+        <canvas id="sf-wheel" width="280" height="280" style="max-width:100%;"></canvas>
+        <div style="margin-top:12px;">
+          <button class="btn btn-gold" id="btn-sf-spin">🎰 Çarkı Çevir!</button>
+        </div>
+        <div id="sf-wheel-res" style="margin-top:10px;font-size:18px;font-weight:900;color:var(--gold);"></div>
+      </div>
+    `;
+
+    function genPlan() {
+      const m = document.getElementById('pl-mood').value;
+      const a = document.getElementById('pl-area').value;
+      const steps = D.DATE_PLANS[m][a];
+      beep(680, 0.08, 'triangle');
+      document.getElementById('plan-out').innerHTML = `
+        <div class="plan-result">
+          <div class="plan-step"><small>1. Adım • Başlangıç</small><strong>${steps[0]}</strong></div>
+          <div class="plan-step"><small>2. Adım • Ana Keyif</small><strong>${steps[1]}</strong></div>
+          <div class="plan-step"><small>3. Adım • Final</small><strong>${steps[2]}</strong></div>
+        </div>
+      `;
+    }
+    document.getElementById('btn-gen-plan').onclick = genPlan;
+    genPlan();
+
+    view.querySelectorAll('[data-wp]').forEach(b => {
+      b.onclick = () => { wheelPreset = b.dataset.wp; renderPlanner(); };
+    });
+
+    const cv = document.getElementById('sf-wheel'), ctx = cv.getContext('2d');
+    const items = D.WHEEL_PRESETS[wheelPreset];
+    const cols = ['#f43f5e', '#8b5cf6', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#14b8a6', '#eab308'];
+    let angle = 0;
+    function draw(a) {
+      ctx.clearRect(0, 0, 280, 280);
+      const sl = (Math.PI * 2) / items.length;
+      items.forEach((lbl, i) => {
+        ctx.beginPath(); ctx.moveTo(140, 140); ctx.arc(140, 140, 132, a + i * sl, a + (i + 1) * sl);
+        ctx.fillStyle = cols[i % cols.length]; ctx.fill();
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.translate(140, 140); ctx.rotate(a + (i + 0.5) * sl);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'right';
+        ctx.fillText(lbl, 118, 4); ctx.restore();
+      });
+    }
+    draw(angle);
+
+    document.getElementById('btn-sf-spin').onclick = () => {
+      const btn = document.getElementById('btn-sf-spin');
+      btn.disabled = true;
+      let vel = 0.36 + Math.random() * 0.16;
+      function spin() {
+        angle += vel; vel *= 0.983; draw(angle);
+        if (vel > 0.004) requestAnimationFrame(spin);
+        else {
+          btn.disabled = false;
+          const sl = (Math.PI * 2) / items.length;
+          const norm = ((-Math.PI / 2 - angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const pick = items[Math.floor(norm / sl) % items.length];
+          fanfare();
+          document.getElementById('sf-wheel-res').textContent = `🎉 Çarkın Kararı: ${pick}!`;
+        }
+      }
+      spin();
+    };
+  }
+
+  // --- 9) ⚡ KİM DAHA ÇOK...? (CANLI ONLINE 2 CİHAZLI + YAN YANA) ---
+  let mlIdx = 0;
+  function renderMostLikely() {
+    const q = D.MOST_LIKELY[mlIdx % D.MOST_LIKELY.length];
+    const online = SYNC.isConnected();
+    view.innerHTML = `
+      <div class="stage-box" style="text-align:center;">
+        <div class="stage-head">
+          <span class="pill">⚡ Kim Daha Çok...? • Soru ${(mlIdx % D.MOST_LIKELY.length) + 1} / ${D.MOST_LIKELY.length}</span>
+          <span class="pill">${online ? '☁️ Canlı 2 Cihaz Senkronu Aktif' : '📱 Yan Yana Mod (Yukarıdan Odaya Bağlanabilirsin)'}</span>
+        </div>
+        <h2 style="font-size:24px;line-height:1.38;margin:14px auto;max-width:660px;">"${q}"</h2>
+        <div class="ml-arena">
+          <button class="ml-btn fatih" id="ml-vote-fatih">💙 FATİH</button>
+          <button class="ml-btn doga" id="ml-vote-doga">💖 DOĞA</button>
+        </div>
+        <div id="ml-live-res" style="margin-top:18px;font-size:15px;font-weight:800;color:var(--gold);"></div>
+        <div style="margin-top:16px;display:flex;gap:10px;justify-content:center;">
+          <button class="btn btn-primary" id="ml-next">Sonraki Soru →</button>
+          <button class="btn" id="ml-rand">🎲 Karışık</button>
+        </div>
+      </div>
+    `;
+    const cast = async (pick) => {
+      beep(pick === 'fatih' ? 540 : 680, 0.09, 'triangle');
+      document.getElementById('ml-vote-fatih').classList.toggle('picked', pick === 'fatih');
+      document.getElementById('ml-vote-doga').classList.toggle('picked', pick === 'doga');
+      if (SYNC.isConnected()) {
+        const key = 'q' + (mlIdx % D.MOST_LIKELY.length);
+        await SYNC.patchSub(`mostlikely/${key}`, { [SYNC.getRole()]: pick });
+        syncMostLikelyUI();
+      } else {
+        document.getElementById('ml-live-res').textContent = `Seçiminiz: ${pick === 'fatih' ? '💙 Fatih!' : '💖 Doğa!'} — Bakalım itiraz var mı? 😂`;
+      }
+    };
+    document.getElementById('ml-vote-fatih').onclick = () => cast('fatih');
+    document.getElementById('ml-vote-doga').onclick = () => cast('doga');
+    document.getElementById('ml-next').onclick = () => { mlIdx++; renderMostLikely(); };
+    document.getElementById('ml-rand').onclick = () => { mlIdx = Math.floor(Math.random() * D.MOST_LIKELY.length); renderMostLikely(); };
+    syncMostLikelyUI();
+  }
+
+  function syncMostLikelyUI() {
+    const resEl = document.getElementById('ml-live-res');
+    if (!resEl || !SYNC.isConnected()) return;
+    const cached = SYNC.getCached();
+    const key = 'q' + (mlIdx % D.MOST_LIKELY.length);
+    const votes = cached && cached.mostlikely && cached.mostlikely[key];
+    if (!votes) { resEl.textContent = 'İkiniz de kendi cihazınızdan oy verin!'; return; }
+    const f = votes.fatih, d = votes.doga;
+    if (f && d) {
+      const same = f === d;
+      resEl.innerHTML = `${same ? '🎉 AYNI KİŞİYİ SEÇTİNİZ!' : '😂 FARKLI OY!'} — Fatih: <b>${f === 'fatih' ? '💙 Fatih' : '💖 Doğa'}</b> | Doğa: <b>${d === 'fatih' ? '💙 Fatih' : '💖 Doğa'}</b>`;
+    } else if (f || d) {
+      resEl.textContent = `⏳ ${f ? 'Fatih oy verdi, Doğa bekleniyor...' : 'Doğa oy verdi, Fatih bekleniyor...'}`;
+    }
+  }
+
+  // --- 10) 🎨 ÇİZ & BİL (60 SN CANLI CANVAS + FIREBASE CANLI YANSITMA) ---
+  let drawWordIdx = Math.floor(Math.random() * D.DRAW_WORDS.length);
+  let drawHideWord = false;
+  function renderDrawGame() {
+    const item = D.DRAW_WORDS[drawWordIdx % D.DRAW_WORDS.length];
+    const online = SYNC.isConnected();
+    view.innerHTML = `
+      <div class="stage-box" style="text-align:center;">
+        <div class="stage-head">
+          <h2>🎨 Çiz &amp; Bil Stüdyosu</h2>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-primary" id="dr-new-word">🎲 Yeni Kelime</button>
+            <button class="btn btn-sm" id="dr-toggle-word">${drawHideWord ? '👁️ Kelimeyi Göster' : '🙈 Kelimeyi Gizle'}</button>
+            ${online ? '<button class="btn btn-sm btn-green" id="dr-push">☁️ Ekrana Yansıt</button>' : ''}
+          </div>
+        </div>
+        <div class="blind-now" style="padding:12px 16px;margin-bottom:12px;">
+          <span>${item.cat} Kategorisi ${online ? '• ☁️ Çizimin odaya canlı gider!' : ''}</span>
+          <strong>${drawHideWord ? '•••••• (Tahmin Eden Bakmasın!)' : item.w}</strong>
+        </div>
+        <div class="draw-tools">
+          ${['#0f172a', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#ffffff'].map((c, i) => `<span class="color-dot ${i === 0 ? 'active' : ''}" data-dcol="${c}" style="background:${c}"></span>`).join('')}
+          <button class="btn btn-sm" id="dr-sz-s">İnce</button>
+          <button class="btn btn-sm btn-primary" id="dr-sz-m">Orta</button>
+          <button class="btn btn-sm" id="dr-sz-l">Kalın</button>
+          <button class="btn btn-sm" id="dr-clear">🧹 Temizle</button>
+        </div>
+        <canvas id="sf-draw-cv" width="640" height="360" class="draw-canvas"></canvas>
+        <div id="dr-sync-note" style="margin-top:10px;font-size:12.5px;color:var(--muted);">${online ? 'Çizmeyi bıraktığında tuvalin eşinin ekranına otomatik yansır! Eşinin çizimini görmek için bekleyebilirsin.' : 'Aynı cihazda çizip tahmin edebilir veya yukarıdan Oda Kodu ile bağlanıp iki cihazdan canlı oynayabilirsin.'}</div>
+      </div>
+    `;
+    const cv = document.getElementById('sf-draw-cv'), ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 640, 360);
+    let drawing = false, col = '#0f172a', size = 5, lastPt = null;
+
+    function getPt(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * 640, y: ((e.clientY - r.top) / r.height) * 360 };
+    }
+    function start(e) {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      drawing = true; lastPt = getPt(e);
+    }
+    function move(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const pt = getPt(e);
+      ctx.strokeStyle = col; ctx.lineWidth = size; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(lastPt.x, lastPt.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+      lastPt = pt;
+    }
+    function end() {
+      if (!drawing) return;
+      drawing = false;
+      if (SYNC.isConnected()) pushCanvas();
+    }
+    async function pushCanvas() {
+      const img = cv.toDataURL('image/jpeg', 0.55);
+      await SYNC.putSub('draw', { img, by: SYNC.getRole(), ts: Date.now() });
+    }
+
+    cv.addEventListener('pointerdown', start);
+    cv.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    registerCleanup(() => {
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    });
+
+    view.querySelectorAll('[data-dcol]').forEach(el => {
+      el.onclick = () => {
+        col = el.dataset.dcol;
+        view.querySelectorAll('[data-dcol]').forEach(x => x.classList.toggle('active', x === el));
+      };
+    });
+    document.getElementById('dr-sz-s').onclick = () => { size = 2.5; };
+    document.getElementById('dr-sz-m').onclick = () => { size = 5.5; };
+    document.getElementById('dr-sz-l').onclick = () => { size = 12; };
+    document.getElementById('dr-clear').onclick = () => {
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 640, 360);
+      if (SYNC.isConnected()) pushCanvas();
+    };
+    document.getElementById('dr-new-word').onclick = () => { drawWordIdx++; drawHideWord = false; beep(660, 0.08); renderDrawGame(); };
+    document.getElementById('dr-toggle-word').onclick = () => { drawHideWord = !drawHideWord; renderDrawGame(); };
+    if (document.getElementById('dr-push')) document.getElementById('dr-push').onclick = () => { pushCanvas(); beep(740, 0.08); };
+    syncDrawUI();
+  }
+
+  let lastDrawTs = 0;
+  function syncDrawUI() {
+    const cv = document.getElementById('sf-draw-cv');
+    if (!cv || !SYNC.isConnected()) return;
+    const dr = SYNC.getCached() && SYNC.getCached().draw;
+    if (dr && dr.img && dr.by !== SYNC.getRole() && dr.ts > lastDrawTs) {
+      lastDrawTs = dr.ts;
+      const img = new Image();
+      img.onload = () => { cv.getContext('2d').drawImage(img, 0, 0, 640, 360); };
+      img.src = dr.img;
+    }
+  }
+
+  // --- 11) 🕵️ 2 DOĞRU 1 YALAN ---
+  function renderTruthLie() {
+    const idea = D.TRUTH_LIE_IDEAS[Math.floor(Math.random() * D.TRUTH_LIE_IDEAS.length)];
+    view.innerHTML = `
+      <div class="stage-box" style="max-width:600px;margin:0 auto;">
+        <div class="stage-head"><h2>🕵️ 2 Doğru, 1 Yalan</h2></div>
+        <p style="color:var(--muted);margin-bottom:14px;">İki tane gerçek, bir tane ustaca yalan cümle yaz. Karıştırıp eşine ver — bakalım yalanı yakalayabilecek mi?<br/><small style="color:var(--gold);">💡 İlham: ${idea}</small></p>
+        <input id="tl-t1" class="tl-input" placeholder="✅ 1. Doğru cümlen..." />
+        <input id="tl-t2" class="tl-input" placeholder="✅ 2. Doğru cümlen..." />
+        <input id="tl-lie" class="tl-input" placeholder="🤥 Yalan cümlen (ustaca gizle!)..." />
+        <button class="btn btn-primary" id="tl-start" style="width:100%;margin-top:8px;">🔀 Karıştır &amp; Eşine Sor!</button>
+      </div>
+    `;
+    document.getElementById('tl-start').onclick = () => {
+      const t1 = document.getElementById('tl-t1').value.trim();
+      const t2 = document.getElementById('tl-t2').value.trim();
+      const lie = document.getElementById('tl-lie').value.trim();
+      if (!t1 || !t2 || !lie) { alert('Lütfen 3 cümleyi de doldur!'); return; }
+      const cards = [
+        { txt: t1, isLie: false }, { txt: t2, isLie: false }, { txt: lie, isLie: true }
+      ].sort(() => Math.random() - 0.5);
+      beep(620, 0.08, 'triangle');
+      view.innerHTML = `
+        <div class="stage-box" style="max-width:620px;margin:0 auto;text-align:center;">
+          <span class="pill" style="margin-bottom:10px;display:inline-block;">🕵️ HANGİSİ YALAN?</span>
+          <h2 style="margin-bottom:16px;">Üç cümleden hangisi yalan, tıkla ve yakala!</h2>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            ${cards.map((c, i) => `<button class="opt-btn" data-tli="${i}" style="text-align:center;font-size:15px;">${i + 1}) ${c.txt}</button>`).join('')}
+          </div>
+          <div id="tl-res" style="margin-top:16px;font-size:16px;font-weight:900;"></div>
+          <button class="btn btn-primary hidden" id="tl-again" style="margin-top:14px;">🔄 Yeni Tur</button>
+        </div>
+      `;
+      view.querySelectorAll('[data-tli]').forEach(b => {
+        b.onclick = () => {
+          const picked = cards[Number(b.dataset.tli)];
+          const res = document.getElementById('tl-res');
+          if (picked.isLie) {
+            fanfare(); addComplete();
+            res.style.color = 'var(--emerald)';
+            res.textContent = '🎉 BULDUN! Dedektif gibi yakaladın, yalan buydu!';
+          } else {
+            beep(240, 0.16, 'sawtooth');
+            res.style.color = 'var(--rose)';
+            res.textContent = `😂 YANILDIN! Bu doğruydu! Gerçek yalan: "${lie}"`;
+          }
+          document.getElementById('tl-again').classList.remove('hidden');
+        };
+      });
+      document.getElementById('tl-again').onclick = renderTruthLie;
+    };
+  }
+
+  // --- 12) 💌 ORTAK AŞK PANOSU (CANLI BULUT SENKRONLU) ---
+  function renderLoveWall() {
+    view.innerHTML = `
+      <div class="stage-box">
+        <div class="stage-head">
+          <h2>💌 Fatih &amp; Doğa Aşk Panosu</h2>
+          <span class="pill">${SYNC.isConnected() ? '☁️ Bulut Senkronu Açık' : '💾 Yerel Kayıt (Bulut için odaya bağlan)'}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input id="lw-input" class="tl-input" style="flex:1;margin:0;min-width:220px;" placeholder="Eşine tatlı bir not, yeni yıl dileği veya anı bırak..." maxlength="180" />
+          <button class="btn btn-primary" id="lw-add">💌 Panoya As</button>
+        </div>
+        <div id="lw-grid" class="love-grid"></div>
+      </div>
+    `;
+    document.getElementById('lw-add').onclick = async () => {
+      const inp = document.getElementById('lw-input');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      const note = {
+        id: 'n_' + Date.now(),
+        author: SYNC.getRole() === 'fatih' ? '💙 Fatih' : '💖 Doğa',
+        text: txt,
+        date: new Date().toLocaleDateString('tr-TR')
+      };
+      const local = lsJson('sf_love_notes', []);
+      local.unshift(note);
+      lsSet('sf_love_notes', JSON.stringify(local.slice(0, 30)));
+      if (SYNC.isConnected()) {
+        await SYNC.patchSub('lovewall', { [note.id]: note });
+      }
+      beep(780, 0.09, 'triangle');
+      renderLoveWallNotes();
+    };
+    renderLoveWallNotes();
+  }
+
+  function renderLoveWallNotes() {
+    const grid = document.getElementById('lw-grid');
+    if (!grid) return;
+    let notes = lsJson('sf_love_notes', []);
+    if (SYNC.isConnected()) {
+      const remoteObj = SYNC.getCached() && SYNC.getCached().lovewall;
+      if (remoteObj) {
+        notes = Object.values(remoteObj).sort((a, b) => (b.id > a.id ? 1 : -1));
+      }
+    }
+    if (!notes.length) {
+      grid.innerHTML = '<p style="color:var(--muted);">Henüz not yok — ilk yeni yıl notunu sen as! 🎄💖</p>';
+      return;
+    }
+    grid.innerHTML = notes.map(n => `
+      <div class="love-note">
+        <p>"${n.text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}"</p>
+        <small>${n.author} • ${n.date || ''}</small>
+      </div>
+    `).join('');
+  }
+
+  renderHome();
+})();
