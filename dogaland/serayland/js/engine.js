@@ -161,7 +161,10 @@ window.SERAY_ENGINE = (() => {
   function applyRemoteState(remote, preserveLocalPos = true) {
     if (!remote || typeof remote !== 'object') return;
     const prevMy = preserveLocalPos && state && state.players && state.players[myRole]
-      ? Object.assign({}, state.players[myRole]) : null;
+      ? Object.assign({}, state.players[myRole], {
+          needs: Object.assign({}, state.players[myRole].needs || {}),
+          wardrobe: Object.assign({}, state.players[myRole].wardrobe || {}),
+        }) : null;
     state = sanitizeState(remote);
     if (prevMy) {
       state.players[myRole].x = prevMy.x;
@@ -171,6 +174,8 @@ window.SERAY_ENGINE = (() => {
       state.players[myRole].zone = prevMy.zone;
       state.players[myRole].floor = prevMy.floor;
       state.players[myRole].pose = prevMy.pose || 'idle';
+      state.players[myRole].needs = prevMy.needs;
+      state.players[myRole].wardrobe = prevMy.wardrobe;
     }
     emit('onHudUpdate', state, uiState);
     emit('onQuestsUpdate');
@@ -269,7 +274,7 @@ window.SERAY_ENGINE = (() => {
   function handleNetMessage(msg) {
     if (!msg || !state) return;
     if (msg.t === 'state' && msg.data) {
-      if (isRemoteNewer(msg.data, state) || (msg.data.rev || 0) >= (state.rev || 0)) {
+      if (isRemoteNewer(msg.data, state)) {
         applyRemoteState(msg.data, true);
       }
     } else if (msg.t === 'pos' && msg.role && msg.role !== myRole && state.players[msg.role]) {
@@ -379,6 +384,28 @@ window.SERAY_ENGINE = (() => {
     emit('onCloudStatus', 'ok');
     emit('onToast', deleteCloud ? `🗑️ Oda ${roomCode} bulut kaydı tamamen silindi ve sıfırlandı!` : `🔄 Oda ${roomCode} başlangıç haline sıfırlandı!`, 'success');
     return true;
+  }
+  function exportSaveJSON() {
+    return JSON.stringify(state || createDefaultState());
+  }
+  async function importSaveJSON(str) {
+    try {
+      const parsed = JSON.parse(str);
+      if (!parsed || typeof parsed.money !== 'number') return false;
+      state = sanitizeState(parsed);
+      state.rev = (state.rev || 0) + 1;
+      state.savedAt = Date.now();
+      cloudFetchDone = true;
+      await CLOUD.pushRoomNow(roomCode, state, false);
+      NET.send({ t: 'state', data: state });
+      uiState.currentZone = getMe().zone || 'home';
+      uiState.activeFloor = getMe().floor || 1;
+      emit('onHudUpdate', state, uiState);
+      emit('onZoneChange', uiState.currentZone);
+      emit('onQuestsUpdate');
+      emit('onChatMsg');
+      return true;
+    } catch { return false; }
   }
 
   // --- SIMULATION LOOP ---
@@ -1290,7 +1317,7 @@ window.SERAY_ENGINE = (() => {
 
   return {
     start, setListeners, getState, getUiState, getMyRole, getRoomCode: () => roomCode,
-    getVillaDecoScore, saveNow, reloadFromCloud, resetSave,
+    getVillaDecoScore, saveNow, reloadFromCloud, resetSave, exportSaveJSON, importSaveJSON,
     travelToZone, setActiveFloor, handleWorldClick, setWeather,
     visitNeighborHouse, doNeighborActivity, leaveNeighborHouse, startNewYearCountdown,
     openNpcDialogue, openChildDialogue, openPendingQuestion, chooseDialogueOption,

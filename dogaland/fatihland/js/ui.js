@@ -95,7 +95,17 @@
     });
 
     function buildInviteUrl(c) {
-      const base = `${window.location.origin}${window.location.pathname}?room=${c}`;
+      let base;
+      try {
+        if (window.parent && window.parent !== window && window.parent.location && /^https?:/.test(window.parent.location.protocol)) {
+          const pPath = window.parent.location.pathname.replace(/\/index\.html$/i, '/');
+          base = `${window.parent.location.origin}${pPath}?oyun=fatihland&room=${c}`;
+        }
+      } catch (_) {}
+      if (!base) {
+        const cleanPath = /^https?:/.test(window.location.protocol) ? window.location.pathname.replace(/\/index\.html$/i, '/') : window.location.pathname;
+        base = `${window.location.origin}${cleanPath}?room=${c}`;
+      }
       return (CLOUD && CLOUD.isEnabled()) ? `${base}&cloud=${encodeURIComponent(CLOUD.getUrl())}` : base;
     }
 
@@ -793,7 +803,19 @@
 
   function openSettings() {
     const room = NET.getRoomCode();
-    const url = room ? `${window.location.origin}${window.location.pathname}?room=${room}${(CLOUD && CLOUD.isEnabled()) ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}` : '';
+    let url = '';
+    if (room) {
+      try {
+        if (window.parent && window.parent !== window && window.parent.location && /^https?:/.test(window.parent.location.protocol)) {
+          const pPath = window.parent.location.pathname.replace(/\/index\.html$/i, '/');
+          url = `${window.parent.location.origin}${pPath}?oyun=fatihland&room=${room}${(CLOUD && CLOUD.isEnabled()) ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+        }
+      } catch (_) {}
+      if (!url) {
+        const cleanPath = /^https?:/.test(window.location.protocol) ? window.location.pathname.replace(/\/index\.html$/i, '/') : window.location.pathname;
+        url = `${window.location.origin}${cleanPath}?room=${room}${(CLOUD && CLOUD.isEnabled()) ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+      }
+    }
     const b = document.getElementById('settings-body');
     b.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px;">

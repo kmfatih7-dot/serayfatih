@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SERAYFATİHLAND v3.0 FINAL — Online Çift Oyunları, Turnuvalar &amp; Testler Stüdyosu</title>
+  <title>SERAYFATİHLAND FINAL — Online Çift Oyunları, Turnuvalar &amp; Testler Stüdyosu</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="sf-topbar">
     <div class="sf-brand">
-      <a href="../index.html" class="btn btn-sm">🏠 Ana Menü</a>
+      <a href="../" onclick="if(window.parent&&window.parent!==window){event.preventDefault();window.parent.postMessage({type:'DOGALAND_HOME'},'*');}else if(location.protocol==='file:'){event.preventDefault();location.href='../index.html';}" class="btn btn-sm">🏠 Ana Menü</a>
       <div>
-        <h1>💘 SERAYFATİHLAND <span style="font-size:12px;color:var(--gold);-webkit-text-fill-color:var(--gold);">v3.0 FINAL</span></h1>
+        <h1>💘 SERAYFATİHLAND <span style="font-size:12px;color:var(--gold);-webkit-text-fill-color:var(--gold);">FINAL</span></h1>
         <small>Fatih &amp; Doğa — 15 Oyunluk Canlı Online Çift Stüdyosu</small>
       </div>
     </div>
@@ -25,12 +25,20 @@
       </div>
       <span class="pill" id="sf-arena-pill" title="Oturum Çift Skoru">💙 0 — 0 💖</span>
       <span class="pill" id="sf-score-pill">🏆 0 Oyun</span>
-      <button type="button" class="btn btn-sm" id="btn-sf-save" title="Skor ve verileri Google Firebase buluta kaydet">☁️ Kaydet</button>
-      <button type="button" class="btn btn-sm" id="btn-sf-reload" title="Google Firebase buluttan yükle">⬇️ Yükle</button>
-      <button type="button" class="btn btn-sm" id="btn-sf-reset" title="Kaydı sıfırla veya buluttan sil" style="border-color:rgba(244,63,94,0.45);color:#fda4af;">🗑️ Sıfırla</button>
+      <button type="button" class="btn btn-sm btn-green" id="btn-sf-cloud-menu" title="Oda Bilgisi, Bulut Kayıt & Sıfırlama">☁️ Bulut: Açık ✓ ⚙️</button>
       <button type="button" class="btn btn-sm" id="btn-sf-home">✨ Tümü</button>
     </div>
   </header>
+
+  <div id="sf-settings-modal" class="sf-modal-overlay hidden">
+    <div class="sf-modal-box">
+      <div class="sf-modal-head">
+        <h3>⚙️ Oda Bilgisi &amp; Kayıt Yedeği</h3>
+        <button type="button" id="btn-sf-close-settings" class="btn btn-sm">✕</button>
+      </div>
+      <div id="sf-settings-body" class="sf-modal-body"></div>
+    </div>
+  </div>
 
   <nav class="sf-nav" id="sf-nav">
     <button class="nav-tab active" data-tab="home">🏠 Tümü (15)</button>

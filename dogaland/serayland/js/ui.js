@@ -49,12 +49,94 @@ window.SERAY_UI = (() => {
   }
 
   function setupLobby() {
+    const CLOUD = window.SERAY_CLOUD;
     let savedCode = '2026';
-    try { savedCode = localStorage.getItem('serayland_last_code') || '2026'; } catch {}
-    $('room-code-input').value = savedCode;
+    try {
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      savedCode = NET.parseRoomCode(urlRoom) || localStorage.getItem('serayland_last_code') || '2026';
+    } catch {}
+    const codeInp = $('room-code-input');
+    codeInp.value = savedCode;
     $('pick-fatih').onclick = () => { selectedRole = 'fatih'; $('pick-fatih').classList.add('active'); $('pick-doga').classList.remove('active'); AUDIO.sfx('click'); };
     $('pick-doga').onclick = () => { selectedRole = 'doga'; $('pick-doga').classList.add('active'); $('pick-fatih').classList.remove('active'); AUDIO.sfx('click'); };
-    $('btn-random-code').onclick = () => { $('room-code-input').value = NET.generateRoomCode(); AUDIO.sfx('click'); };
+
+    let lobbyReqId = 0;
+    function updateLobbySaveBadge() {
+      const badge = $('save-info-badge');
+      const rstBtn = $('btn-lobby-reset');
+      const cldBtn = $('btn-lobby-cloud');
+      const code = NET.parseRoomCode(codeInp.value);
+      const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+      if (cldBtn) cldBtn.textContent = cloudOn ? '☁️ Bulut: Açık ✓' : '☁️ Bulut: Kapalı';
+      if (!code) {
+        if (badge) badge.textContent = '🔑 4 haneli oda kodunu gir (Örn: 2026)';
+        rstBtn?.classList.add('hidden');
+        return;
+      }
+      const loc = CLOUD && CLOUD.loadLocal ? CLOUD.loadLocal(code) : null;
+      if (loc && typeof loc.money === 'number') {
+        if (badge) badge.textContent = `💾 Oda ${code}: Gün ${loc.day || 1} • ₺${loc.money.toLocaleString('tr-TR')} • ${(loc.furniture || []).length} Eşya${cloudOn ? ' • ☁️ Bulut Aktif' : ''}`;
+        rstBtn?.classList.remove('hidden');
+      } else {
+        if (badge) badge.textContent = cloudOn ? `☁️ Oda ${code}: Bulutta kayıt aranıyor...` : `✨ Oda ${code}: Yeni Villa`;
+        rstBtn?.classList.add('hidden');
+      }
+      if (cloudOn && CLOUD.fetchRoom) {
+        const reqId = ++lobbyReqId;
+        CLOUD.fetchRoom(code, 1).then((cs) => {
+          if (reqId !== lobbyReqId || NET.parseRoomCode(codeInp.value) !== code) return;
+          if (cs && typeof cs.money === 'number') {
+            if (badge) badge.textContent = `☁️ Oda ${code} (Bulut): Gün ${cs.day || 1} • ₺${cs.money.toLocaleString('tr-TR')} • ${(cs.furniture || []).length} Eşya • Sv.${cs.level || 1}`;
+            rstBtn?.classList.remove('hidden');
+          } else if (!loc) {
+            if (badge) badge.textContent = `✨ Oda ${code}: Yeni Villa (İlerleme buluta kaydedilir)`;
+          }
+        }).catch(() => {});
+      }
+    }
+
+    codeInp.addEventListener('input', updateLobbySaveBadge);
+    $('btn-random-code').onclick = () => { codeInp.value = NET.generateRoomCode(); AUDIO.sfx('click'); updateLobbySaveBadge(); };
+    if ($('btn-copy-code')) $('btn-copy-code').onclick = () => {
+      const c = NET.parseRoomCode(codeInp.value);
+      if (c) { navigator.clipboard?.writeText(c); showToast(`📋 Oda kodu ${c} kopyalandı!`, 'success'); }
+    };
+    if ($('btn-copy-link')) $('btn-copy-link').onclick = () => {
+      const c = NET.parseRoomCode(codeInp.value);
+      if (!c) return;
+      const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+      let url = '';
+      try {
+        if (window.parent && window.parent !== window && window.parent.location && /^https?:/.test(window.parent.location.protocol)) {
+          const pPath = window.parent.location.pathname.replace(/\/index\.html$/i, '/');
+          url = `${window.parent.location.origin}${pPath}?oyun=serayland&room=${c}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+        }
+      } catch (_) {}
+      if (!url) {
+        const cleanPath = /^https?:/.test(window.location.protocol) ? window.location.pathname.replace(/\/index\.html$/i, '/') : window.location.pathname;
+        url = `${window.location.origin}${cleanPath}?room=${c}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+      }
+      navigator.clipboard?.writeText(url);
+      showToast('🔗 Davet linki kopyalandı!', 'success');
+    };
+    if ($('btn-lobby-cloud')) $('btn-lobby-cloud').onclick = () => {
+      if (!CLOUD || !CLOUD.setUrl) return;
+      const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', CLOUD.getUrl());
+      if (val === null) return;
+      CLOUD.setUrl(val);
+      updateLobbySaveBadge();
+      showToast(CLOUD.isEnabled() ? '☁️ Bulut Kayıt Açık!' : '☁️ Bulut Kayıt kapatıldı.', 'info');
+    };
+    if ($('btn-lobby-reset')) $('btn-lobby-reset').onclick = async () => {
+      const c = NET.parseRoomCode(codeInp.value);
+      if (!c) return;
+      if (confirm(`Oda ${c} kaydı hem BULUTTAN hem bu cihazdan tamamen silinsin mi?`) && confirm('Emin misiniz? Bu işlem geri alınamaz!')) {
+        if (CLOUD && CLOUD.deleteRoom) await CLOUD.deleteRoom(c);
+        updateLobbySaveBadge();
+        showToast(`🗑️ Oda ${c} kaydı buluttan ve cihazdan silindi.`, 'info');
+      }
+    };
+    updateLobbySaveBadge();
 
     $('btn-enter-game').onclick = async () => {
       const code = NET.parseRoomCode($('room-code-input').value);
@@ -448,7 +530,13 @@ window.SERAY_UI = (() => {
     el.style.background = pct > 60 ? '#4ade80' : (pct > 35 ? '#facc15' : '#f87171');
   }
   function updateNetBadge(info) { const el = $('hud-net'); if (!el) return; el.textContent = info.connected ? `🟢 Oda ${info.code}` : `📡 Oda ${info.code}`; el.classList.toggle('online', !!info.connected); }
-  function updateCloudBadge(st) { const el = $('btn-cloud-save'); if (!el) return; el.textContent = st === 'saving' ? '☁️ Kayıt...' : (st === 'error' ? '⚠️ Tekrar' : '☁️ Bulut OK'); }
+  function updateCloudBadge(st) {
+    const el = $('btn-cloud-save');
+    if (!el) return;
+    const on = window.SERAY_CLOUD && window.SERAY_CLOUD.isEnabled ? window.SERAY_CLOUD.isEnabled() : true;
+    if (!on) { el.textContent = '☁️ Bulut: Kapalı ⚙️'; return; }
+    el.textContent = st === 'saving' ? '☁️ Kaydediliyor... ⚙️' : (st === 'error' ? '⚠️ Bulut Tekrar ⚙️' : '☁️ Bulut: Açık ✓ ⚙️');
+  }
 
   // --- LIVE QUEST TRACKER WIDGET ---
   function renderQuestWidget() {
@@ -588,37 +676,82 @@ window.SERAY_UI = (() => {
   }
 
   function renderCloudModal() {
+    const CLOUD = window.SERAY_CLOUD;
     const st = ENGINE.getState();
     const code = ENGINE.getRoomCode ? ENGINE.getRoomCode() : '2026';
     const furnCount = st && Array.isArray(st.furniture) ? st.furniture.length : 0;
     const savedTime = st && st.savedAt ? new Date(st.savedAt).toLocaleString('tr-TR') : 'Henüz kaydedilmedi';
+    const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+    let inviteUrl = '';
+    try {
+      if (window.parent && window.parent !== window && window.parent.location && /^https?:/.test(window.parent.location.protocol)) {
+        const pPath = window.parent.location.pathname.replace(/\/index\.html$/i, '/');
+        inviteUrl = `${window.parent.location.origin}${pPath}?oyun=serayland&room=${code}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+      }
+    } catch (_) {}
+    if (!inviteUrl) {
+      const cleanPath = /^https?:/.test(window.location.protocol) ? window.location.pathname.replace(/\/index\.html$/i, '/') : window.location.pathname;
+      inviteUrl = `${window.location.origin}${cleanPath}?room=${code}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+    }
     $('cloud-body').innerHTML = `
       <div style="display:flex;flex-direction:column;gap:12px;">
-        <div style="padding:12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:13px;line-height:1.5;">
-          <div><strong>🔑 Ortak Oda Kodu:</strong> <span class="gold">${code}</span></div>
+        <div style="padding:12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);font-size:13px;line-height:1.55;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong>🌐 Oda Kodu: <span class="gold">${code}</span></strong>
+            <button type="button" id="cm-copy-link" class="btn btn-xs btn-secondary">🔗 Davet Linkini Kopyala</button>
+          </div>
+          <div><strong>☁️ Bulut Durumu:</strong> ${cloudOn ? '<span style="color:var(--mint);font-weight:800;">Bulut: Açık ✓</span>' : '<span style="color:#fca5a5;font-weight:800;">Bulut: Kapalı</span>'}</div>
           <div><strong>🏡 Villa Durumu:</strong> Gün ${st ? st.day : 1} • ₺${st ? st.money.toLocaleString('tr-TR') : '0'} • ${furnCount} Eşya • Sv.${st ? st.level : 1}</div>
           <div><strong>🕒 Son Bulut Kaydı:</strong> ${savedTime}</div>
-          <small style="color:var(--muted);display:block;margin-top:4px;">Fatih de Doğa da tarayıcıyı sıfırlayıp aynı oda koduyla girdiğinde her şey (mobilyalar, konumlar, para, bitkiler, evcil hayvanlar, çocuklar, hava durumu) birebir Google Firebase buluttan yüklenir.</small>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button type="button" id="cm-save-now" class="btn btn-primary">☁️ Buluta Şimdi Kaydet</button>
-          <button type="button" id="cm-reload-cloud" class="btn btn-secondary">⬇️ Buluttan Yükle</button>
-          <button type="button" id="cm-reset-local" class="btn btn-secondary">🔄 Oyunu Sıfırla</button>
-          <button type="button" id="cm-delete-cloud" class="btn btn-secondary" style="border-color:rgba(239,68,68,0.55);color:#fca5a5;">🗑️ Bulut Kaydını Sil</button>
+        <div style="padding:12px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.1);">
+          <strong style="display:block;margin-bottom:8px;font-size:13.5px;">💾 Kayıt Yönetimi</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="cm-save-now" class="btn btn-sm btn-primary">💾 Şimdi Kaydet</button>
+            <button type="button" id="cm-reload-cloud" class="btn btn-sm btn-secondary">☁️ Buluttan Yükle</button>
+            <button type="button" id="cm-exp-json" class="btn btn-sm btn-secondary">📋 JSON Kopyala</button>
+            <button type="button" id="cm-imp-json" class="btn btn-sm btn-secondary">📥 JSON Yükle</button>
+            <button type="button" id="cm-cloud-cfg" class="btn btn-sm btn-secondary">☁️ Bulut Ayarı ${cloudOn ? '(Aktif ✓)' : 'Bağla'}</button>
+            <button type="button" id="cm-delete-cloud" class="btn btn-sm btn-secondary" style="border-color:rgba(239,68,68,0.55);color:#fca5a5;">🗑️ Bu Odayı Sıfırla</button>
+          </div>
         </div>
       </div>
     `;
+    $('cm-copy-link').onclick = () => { navigator.clipboard?.writeText(inviteUrl); showToast('🔗 Davet linki kopyalandı!', 'success'); };
     $('cm-save-now').onclick = async () => { await ENGINE.saveNow(false, false, true); renderCloudModal(); };
-    $('cm-reload-cloud').onclick = async () => { await ENGINE.reloadFromCloud(); renderCloudModal(); };
-    $('cm-reset-local').onclick = async () => {
-      if (!confirm(`Oda ${code} başlangıç haline sıfırlansın mı?`)) return;
-      await ENGINE.resetSave(false);
+    $('cm-reload-cloud').onclick = async () => {
+      const btn = $('cm-reload-cloud');
+      btn.disabled = true; btn.textContent = '⏳ Yükleniyor...';
+      await ENGINE.reloadFromCloud();
+      renderCloudModal();
+    };
+    $('cm-exp-json').onclick = () => {
+      navigator.clipboard?.writeText(ENGINE.exportSaveJSON());
+      showToast('📋 Kayıt JSON metni panoya kopyalandı!', 'success');
+    };
+    $('cm-imp-json').onclick = async () => {
+      const str = prompt('JSON kayıt metnini yapıştırın:');
+      if (!str) return;
+      const ok = await ENGINE.importSaveJSON(str);
+      showToast(ok ? '📥 Kayıt başarıyla yüklendi ve buluta eşitlendi!' : '⚠️ Geçersiz JSON kayıt metni.', ok ? 'success' : 'warn');
+      if (ok) renderCloudModal();
+    };
+    $('cm-cloud-cfg').onclick = () => {
+      if (!CLOUD || !CLOUD.setUrl) return;
+      const cur = CLOUD.getUrl();
+      const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', cur);
+      if (val === null) return;
+      const saved = CLOUD.setUrl(val);
+      if (saved) { ENGINE.saveNow(true, false, true); showToast('☁️ Bulut Kayıt bağlandı ve eşitlendi!', 'success'); }
+      else showToast('☁️ Bulut Kayıt kapatıldı.', 'info');
+      updateCloudBadge(saved ? 'ok' : 'off');
       renderCloudModal();
     };
     $('cm-delete-cloud').onclick = async () => {
-      if (!confirm(`Oda ${code} için Google Firebase bulut kaydı ve tarayıcı kaydı TAMAMEN silinsin mi?`)) return;
-      await ENGINE.resetSave(true);
-      renderCloudModal();
+      if (confirm(`Oda ${code} kaydı hem BULUTTAN hem bu cihazdan tamamen silinsin mi?`) && confirm('Emin misiniz? Bu işlem geri alınamaz!')) {
+        await ENGINE.resetSave(true);
+        renderCloudModal();
+      }
     };
   }
 

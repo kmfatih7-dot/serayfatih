@@ -26,8 +26,8 @@ html, body {
 .hub-topbar {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
   padding: 12px 18px; border-radius: 18px;
-  background: var(--glass); border: 1px solid var(--border);
-  backdrop-filter: blur(16px); margin-bottom: 28px;
+  background: rgba(14, 21, 42, 0.92); border: 1px solid var(--border);
+  margin-bottom: 28px;
 }
 .brand-row { display: flex; align-items: center; gap: 12px; }
 .brand-orb {
@@ -68,8 +68,7 @@ html, body {
 .world-card {
   position: relative; display: flex; flex-direction: column;
   border-radius: 24px; overflow: hidden; text-decoration: none; color: inherit;
-  background: var(--glass); border: 1px solid var(--border);
-  backdrop-filter: blur(16px);
+  background: rgba(14, 21, 42, 0.92); border: 1px solid var(--border);
   transition: transform 0.25s cubic-bezier(.2,.8,.2,1), border-color 0.25s, box-shadow 0.25s;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 }
@@ -99,8 +98,8 @@ html, body {
 .wc-tag {
   align-self: flex-start; padding: 5px 11px; border-radius: 999px;
   font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
-  background: rgba(10, 14, 28, 0.58); border: 1px solid rgba(255,255,255,0.22);
-  color: #fff; backdrop-filter: blur(8px);
+  background: rgba(10, 14, 28, 0.78); border: 1px solid rgba(255,255,255,0.22);
+  color: #fff;
 }
 .wc-icon-big { font-size: 46px; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.35)); }
 

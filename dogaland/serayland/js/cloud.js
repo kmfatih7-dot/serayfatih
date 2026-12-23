@@ -5,6 +5,7 @@
    ========================================================= */
 window.SERAY_CLOUD = (() => {
   const DEFAULT_FIREBASE_URL = 'https://dogaland-34b34-default-rtdb.europe-west1.firebasedatabase.app';
+  const URL_KEY = 'serayland_cloud_url_v1';
   const LOCAL_PREFIX = 'serayland_v3_room_';
 
   let saveTimers = {};
@@ -13,13 +14,42 @@ window.SERAY_CLOUD = (() => {
 
   function setStatusCallback(cb) { statusCb = cb; }
 
+  function sanitizeUrl(raw) {
+    let s = String(raw || '').trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    return s.replace(/\/+$/, '');
+  }
+
   function getUrl() {
+    try {
+      const p = new URLSearchParams(window.location.search).get('cloud');
+      if (p) {
+        const clean = sanitizeUrl(p);
+        if (clean) { localStorage.setItem(URL_KEY, clean); return clean; }
+      }
+      const saved = localStorage.getItem(URL_KEY);
+      if (saved === '__OFF__') return '';
+      if (saved) return sanitizeUrl(saved);
+    } catch {}
     return DEFAULT_FIREBASE_URL;
   }
 
+  function setUrl(raw) {
+    const clean = sanitizeUrl(raw);
+    try {
+      if (!clean) localStorage.setItem(URL_KEY, '__OFF__');
+      else localStorage.setItem(URL_KEY, clean);
+    } catch {}
+    return clean;
+  }
+
+  function isEnabled() { return !!getUrl(); }
+
   function roomEndpoint(code) {
-    if (!code) return '';
-    return `${DEFAULT_FIREBASE_URL}/serayland_rooms/${encodeURIComponent(code)}.json`;
+    const base = getUrl();
+    if (!base || !code) return '';
+    return `${base}/serayland_rooms/${encodeURIComponent(code)}.json`;
   }
 
   function saveLocal(code, obj) {
@@ -81,6 +111,7 @@ window.SERAY_CLOUD = (() => {
     if (!code || !obj) return false;
     saveLocal(code, obj);
     const url = roomEndpoint(code);
+    if (!url) { statusCb?.('off'); return false; }
     statusCb?.('saving');
     try {
       const res = await fetch(url, {
@@ -132,7 +163,7 @@ window.SERAY_CLOUD = (() => {
   }
 
   return {
-    getUrl, roomEndpoint, setStatusCallback, fetchRoom, saveRoom, pushRoomNow,
+    getUrl, setUrl, isEnabled, roomEndpoint, setStatusCallback, fetchRoom, saveRoom, pushRoomNow,
     deleteRoom, loadLocal, clearLocal, wasLastFetchOk,
   };
 })();

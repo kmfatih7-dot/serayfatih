@@ -18,6 +18,7 @@ window.SERAY_NET = (() => {
   let roomCode = '';
   let connected = false;
   let pingMs = 0;
+  let lastRecvAt = 0;
   let pingTimer = null;
   let connectTimeout = null;
   let reconnectTimer = null;
@@ -80,8 +81,23 @@ window.SERAY_NET = (() => {
 
   function startPing() {
     if (pingTimer) clearInterval(pingTimer);
+    lastRecvAt = Date.now();
     pingTimer = setInterval(() => {
-      if (conn && conn.open) send({ t: 'ping', ts: Date.now() });
+      if (!conn || !conn.open) return;
+      if (lastRecvAt && Date.now() - lastRecvAt > 12000) {
+        const dead = conn;
+        connected = false;
+        conn = null;
+        clearInterval(pingTimer); pingTimer = null;
+        try { dead.close(); } catch {}
+        callbacks.onPeerLeft?.();
+        callbacks.onStatus?.({ mode, connected: false, code: roomCode, pingMs: 0 });
+        if (!manualClose && roomCode) {
+          reconnectTimer = setTimeout(() => { if (!manualClose && !connected && roomCode) enterRoom(roomCode, null, true); }, 1500);
+        }
+        return;
+      }
+      send({ t: 'ping', ts: Date.now() });
     }, 3000);
   }
 
@@ -114,7 +130,8 @@ window.SERAY_NET = (() => {
     });
 
     c.on('data', (msg) => {
-      if (!msg || typeof msg !== 'object') return;
+      if (c !== conn || !msg || typeof msg !== 'object') return;
+      lastRecvAt = Date.now();
       if (msg.t === 'ping') { send({ t: 'pong', ts: msg.ts }); return; }
       if (msg.t === 'pong') {
         pingMs = Math.max(1, Date.now() - (msg.ts || Date.now()));
@@ -209,6 +226,13 @@ window.SERAY_NET = (() => {
   function enterRoom(codeInput, onReady, isReconnect = false) {
     if (typeof onReady !== 'function') onReady = null;
     if (!isReconnect) cleanup();
+    else {
+      clearTimers();
+      connected = false;
+      try { conn?.close(); } catch {}
+      try { peer?.destroy(); } catch {}
+      conn = null; peer = null;
+    }
     manualClose = false;
     entered = isReconnect;
     roomCode = parseRoomCode(codeInput);

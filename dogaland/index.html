@@ -3,18 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DOĞALAND EVRENİ — Fatih & Doğa</title>
+  <title>DOĞALAND FINAL — Fatih &amp; Doğa</title>
   <link rel="stylesheet" href="hub.css" />
+  <style>
+    .game-shell {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      z-index: 99999;
+      background: #070b18;
+      display: none;
+    }
+    .game-shell.active {
+      display: block;
+    }
+    .game-shell iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #070b18;
+    }
+    .world-card { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  </style>
 </head>
 <body>
   <canvas id="snow-bg"></canvas>
 
-  <div class="hub-wrap">
+  <div class="hub-wrap" id="hub-wrap">
     <header class="hub-topbar">
       <div class="brand-row">
         <div class="brand-orb">🎄</div>
         <div>
-          <h1>DOĞALAND EVRENİ <span style="font-size:12px;vertical-align:middle;padding:3px 9px;border-radius:999px;background:rgba(255,209,102,0.16);border:1px solid rgba(255,209,102,0.45);color:#ffd166;">v8.0 FINAL</span></h1>
+          <h1>DOĞALAND EVRENİ <span style="font-size:12px;vertical-align:middle;padding:3px 9px;border-radius:999px;background:rgba(255,209,102,0.16);border:1px solid rgba(255,209,102,0.45);color:#ffd166;">FINAL</span></h1>
           <small>Fatih &amp; Doğa — İstanbul Avrupa Yılbaşı Özel Koleksiyonu • Final Sürüm</small>
         </div>
       </div>
@@ -22,16 +45,16 @@
     </header>
 
     <section class="hero">
-      <div class="hero-badge">✦ FINAL SÜRÜM v8.0 • 3 Dünya • Tek Çatı • Fatih &amp; Doğa Özel ✦</div>
+      <div class="hero-badge">✦ FINAL • 3 Dünya • Tek Çatı • Fatih &amp; Doğa Özel ✦</div>
       <h2>Bu Akşam Hangi Dünyaya Giriyoruz?</h2>
       <p>İster 2 katlı İstanbul villamızı 62+ mimari parçayla beraber dizip komşulara misafir olalım, ister klasik kafemizi işletelim, ister 15 oyunluk çift stüdyomuzda turnuvalar, çizim ve testlerle kapışalım.</p>
     </section>
 
     <main class="worlds-grid">
-      <!-- 1. SERAYLAND (3D Yaşam Simülasyonu v8.0 FINAL) -->
-      <a class="world-card" href="serayland/index.html">
+      <!-- 1. SERAYLAND (3D Yaşam Simülasyonu FINAL) -->
+      <a class="world-card" href="?oyun=serayland" data-world="serayland">
         <div class="wc-banner doga">
-          <span class="wc-tag">🌟 v8.0 FINAL • 3D STUDIO</span>
+          <span class="wc-tag">🌟 FINAL • 3D STUDIO</span>
           <div class="wc-icon-big">🏡</div>
           <div class="wc-glow">🏙️</div>
         </div>
@@ -50,7 +73,7 @@
       </a>
 
       <!-- 2. FATİHLAND (Klasik Kafe & Çiftlik Oyunu) -->
-      <a class="world-card" href="fatihland/index.html">
+      <a class="world-card" href="?oyun=fatihland" data-world="fatihland">
         <div class="wc-banner fatih">
           <span class="wc-tag">☕ KLASİK FINAL</span>
           <div class="wc-icon-big">☕</div>
@@ -71,9 +94,9 @@
       </a>
 
       <!-- 3. SERAYFATİHLAND (Online Çift Oyunları, Turnuvalar & Testler Stüdyosu) -->
-      <a class="world-card" href="serayfatihland/index.html">
+      <a class="world-card" href="?oyun=serayfatihland" data-world="serayfatihland">
         <div class="wc-banner sf">
-          <span class="wc-tag">🔥 v3.0 FINAL • CANLI ARENA</span>
+          <span class="wc-tag">🔥 FINAL • CANLI ARENA</span>
           <div class="wc-icon-big">💘</div>
           <div class="wc-glow">🏆</div>
         </div>
@@ -93,15 +116,153 @@
     </main>
 
     <footer class="hub-footer">
-      <span>🚀 DOĞALAND v8.0 FINAL Sürüm</span>
+      <span>🚀 DOĞALAND FINAL</span>
       <span>☁️ Google Firebase Bulut Kayıt</span>
       <span>💑 Fatih &amp; Doğa Özel Yapım</span>
     </footer>
   </div>
 
+  <!-- TEK URL BİRLEŞİK OYUN KABUĞU -->
+  <div id="game-shell" class="game-shell" aria-hidden="true">
+    <iframe id="game-frame" title="DOĞALAND Oyun" allow="clipboard-read; clipboard-write; autoplay; fullscreen"></iframe>
+  </div>
+
   <script>
-    // Animated Winter Snowfall Canvas
     (function () {
+      const WORLDS = {
+        serayland: { title: 'SerayLand — DOĞALAND FINAL', src: 'serayland/index.html' },
+        fatihland: { title: 'FatihLand — DOĞALAND FINAL', src: 'fatihland/index.html' },
+        serayfatihland: { title: 'SerayFatihLand — DOĞALAND FINAL', src: 'serayfatihland/index.html' }
+      };
+      const BASE_TITLE = 'DOĞALAND FINAL — Fatih & Doğa';
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      const shell = document.getElementById('game-shell');
+      const frame = document.getElementById('game-frame');
+      let activeWorld = null;
+      let snowPaused = false;
+      let snowRaf = null;
+
+      // URL'deki /index.html ekini canlı sitede otomatik temizle
+      function cleanRootPath() {
+        return location.pathname.replace(/\/index\.html$/i, '/');
+      }
+      if (isHttp && /\/index\.html$/i.test(location.pathname)) {
+        try {
+          history.replaceState(history.state, '', cleanRootPath() + location.search + location.hash);
+        } catch (_) {}
+      }
+
+      function buildUrlForWorld(world, extraParams) {
+        const params = new URLSearchParams();
+        if (world) params.set('oyun', world);
+        if (extraParams) {
+          ['room', 'cloud'].forEach((k) => {
+            const v = extraParams.get(k);
+            if (v) params.set(k, v);
+          });
+        }
+        const qs = params.toString();
+        if (isHttp) {
+          return cleanRootPath() + (qs ? '?' + qs : '');
+        }
+        return world ? ('#' + world) : '#';
+      }
+
+      function openWorld(world, opts) {
+        const cfg = WORLDS[world];
+        if (!cfg) return;
+        const options = opts || {};
+        const extra = options.params || new URLSearchParams();
+        const iframeParams = new URLSearchParams();
+        ['room', 'cloud'].forEach((k) => {
+          const v = extra.get(k);
+          if (v) iframeParams.set(k, v);
+        });
+        const iframeQs = iframeParams.toString();
+        const targetSrc = cfg.src + (iframeQs ? '?' + iframeQs : '');
+
+        activeWorld = world;
+        snowPaused = true;
+        if (snowRaf) { cancelAnimationFrame(snowRaf); snowRaf = null; }
+        document.body.style.overflow = 'hidden';
+        shell.classList.add('active');
+        shell.setAttribute('aria-hidden', 'false');
+        document.title = cfg.title;
+
+        if (frame.getAttribute('data-loaded') !== targetSrc) {
+          frame.setAttribute('data-loaded', targetSrc);
+          frame.src = targetSrc;
+        }
+
+        if (!options.skipHistory) {
+          const nextUrl = buildUrlForWorld(world, extra);
+          try {
+            if (isHttp) history.pushState({ world }, cfg.title, nextUrl);
+            else location.hash = '#' + world;
+          } catch (_) {}
+        }
+      }
+
+      function closeWorld(opts) {
+        const options = opts || {};
+        if (!activeWorld && !shell.classList.contains('active')) return;
+        try { frame.contentWindow && frame.contentWindow.dispatchEvent(new Event('pagehide')); } catch (_) {}
+        activeWorld = null;
+        shell.classList.remove('active');
+        shell.setAttribute('aria-hidden', 'true');
+        frame.removeAttribute('data-loaded');
+        frame.src = 'about:blank';
+        document.body.style.overflow = '';
+        document.title = BASE_TITLE;
+        snowPaused = false;
+        if (!snowRaf) tick();
+
+        if (!options.skipHistory) {
+          try {
+            if (isHttp) history.pushState({ world: null }, BASE_TITLE, cleanRootPath());
+            else history.replaceState(null, BASE_TITLE, location.pathname + location.search);
+          } catch (_) {}
+        }
+      }
+
+      frame.addEventListener('load', () => {
+        if (!activeWorld) return;
+        try { frame.focus(); frame.contentWindow && frame.contentWindow.focus(); } catch (_) {}
+      });
+
+      // Kart tıklamalarını tek URL kabuğuna yönlendir
+      document.querySelectorAll('.world-card[data-world]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          openWorld(card.getAttribute('data-world'));
+        });
+      });
+
+      // Oyun içinden "🏠 Ana Menü" tıklanınca kabuğu kapat
+      window.addEventListener('message', (e) => {
+        if (e && e.data && e.data.type === 'DOGALAND_HOME') {
+          closeWorld();
+        }
+      });
+
+      // Tarayıcı Geri/İleri tuşu desteği
+      function syncFromLocation() {
+        const sp = new URLSearchParams(location.search);
+        let w = (sp.get('oyun') || '').toLowerCase();
+        if (!w && location.hash) {
+          w = location.hash.replace(/^#/, '').split('?')[0].toLowerCase();
+        }
+        if (WORLDS[w]) {
+          openWorld(w, { skipHistory: true, params: sp });
+        } else {
+          closeWorld({ skipHistory: true });
+        }
+      }
+      window.addEventListener('popstate', syncFromLocation);
+      window.addEventListener('hashchange', syncFromLocation);
+
+      // Animated Winter Snowfall Canvas
       const cv = document.getElementById('snow-bg');
       const ctx = cv.getContext('2d');
       let w, h, flakes = [];
@@ -121,6 +282,7 @@
         });
       }
       function tick() {
+        if (snowPaused) { snowRaf = null; return; }
         ctx.clearRect(0, 0, w, h);
         for (const f of flakes) {
           f.x += f.vx + Math.sin(f.y * 0.01) * 0.25;
@@ -132,7 +294,7 @@
           ctx.fillStyle = `rgba(255,255,255,${f.a})`;
           ctx.fill();
         }
-        requestAnimationFrame(tick);
+        snowRaf = requestAnimationFrame(tick);
       }
       tick();
 
@@ -151,6 +313,9 @@
       }
       updateNy();
       setInterval(updateNy, 1000);
+
+      // İlk yüklemede ?oyun=... varsa doğrudan aç
+      syncFromLocation();
     })();
   </script>
 </body>

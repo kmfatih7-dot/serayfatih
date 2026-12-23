@@ -98,15 +98,24 @@
   }
   function updatePill() { renderScorePills(); }
 
-  // --- FIREBASE LIVE ROOM BAR & CLOUD SAVE CONTROLS ---
+  // --- FIREBASE LIVE ROOM BAR & FATİHLAND-STYLE CLOUD SAVE MODAL ---
+  const CLOUD = window.SERAY_CLOUD;
   const roomInput = document.getElementById('sf-room-input');
   const roomStatus = document.getElementById('sf-room-status');
   const btnFatih = document.getElementById('role-fatih');
   const btnDoga = document.getElementById('role-doga');
   const btnConnect = document.getElementById('btn-sf-connect');
-  const btnSave = document.getElementById('btn-sf-save');
-  const btnReload = document.getElementById('btn-sf-reload');
-  const btnReset = document.getElementById('btn-sf-reset');
+  const btnCloudMenu = document.getElementById('btn-sf-cloud-menu');
+  const settingsModal = document.getElementById('sf-settings-modal');
+  const settingsBody = document.getElementById('sf-settings-body');
+
+  function updateCloudMenuBadge() {
+    if (!btnCloudMenu) return;
+    const on = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+    btnCloudMenu.textContent = on ? '☁️ Bulut: Açık ✓ ⚙️' : '☁️ Bulut: Kapalı ⚙️';
+    btnCloudMenu.classList.toggle('btn-green', on);
+  }
+  updateCloudMenuBadge();
 
   function refreshRoleUI() {
     const r = SYNC.getRole();
@@ -114,7 +123,8 @@
     btnDoga.classList.toggle('active', r === 'doga');
   }
   refreshRoleUI();
-  roomInput.value = lsGet('sf_room', '2026');
+  const urlRoomParam = new URLSearchParams(window.location.search).get('room');
+  roomInput.value = (urlRoomParam ? urlRoomParam.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 8) : '') || lsGet('sf_room', '2026');
 
   async function connectToRoom(code) {
     const clean = (code || roomInput.value || '2026').trim() || '2026';
@@ -128,6 +138,7 @@
       pushStatsToCloud(false);
     }
     updateRoomStatus();
+    updateCloudMenuBadge();
   }
 
   btnFatih.onclick = () => { SYNC.setRole('fatih'); refreshRoleUI(); beep(540, 0.05); };
@@ -143,18 +154,62 @@
     beep(740, 0.09, 'triangle');
   };
 
-  if (btnSave) {
-    btnSave.onclick = async () => {
-      if (!SYNC.isConnected()) await connectToRoom(roomInput.value.trim() || '2026');
-      pushStatsToCloud(false);
-      btnSave.textContent = '✅ Kaydedildi';
-      beep(780, 0.08, 'triangle');
-      setTimeout(() => { btnSave.textContent = '☁️ Kaydet'; }, 1500);
+  function openSettingsModal() {
+    if (!settingsModal || !settingsBody) return;
+    const code = SYNC.getRoomCode() || roomInput.value.trim() || '2026';
+    const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+    let inviteUrl = '';
+    try {
+      if (window.parent && window.parent !== window && window.parent.location && /^https?:/.test(window.parent.location.protocol)) {
+        const pPath = window.parent.location.pathname.replace(/\/index\.html$/i, '/');
+        inviteUrl = `${window.parent.location.origin}${pPath}?oyun=serayfatihland&room=${code}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+      }
+    } catch (_) {}
+    if (!inviteUrl) {
+      const cleanPath = /^https?:/.test(window.location.protocol) ? window.location.pathname.replace(/\/index\.html$/i, '/') : window.location.pathname;
+      inviteUrl = `${window.location.origin}${cleanPath}?room=${code}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+    }
+    const cached = SYNC.getCached() || {};
+    const notesCount = cached.lovewall ? Object.keys(cached.lovewall).length : lsJson('sf_love_notes', []).length;
+    const savedTime = localStatsAt ? new Date(localStatsAt).toLocaleString('tr-TR') : 'Henüz kaydedilmedi';
+
+    settingsBody.innerHTML = `
+      <div class="sf-card-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong>🌐 Oda Kodu: <span style="color:var(--gold);">${code}</span></strong>
+          <button type="button" id="sf-m-copy" class="btn btn-sm">🔗 Davet Linkini Kopyala</button>
+        </div>
+        <div><strong>☁️ Bulut Durumu:</strong> ${cloudOn ? '<span style="color:var(--emerald);font-weight:800;">Bulut: Açık ✓</span>' : '<span style="color:#fda4af;font-weight:800;">Bulut: Kapalı</span>'}</div>
+        <div><strong>🏆 Kayıt Özeti:</strong> 💙 ${arenaScore.fatih || 0} — ${arenaScore.doga || 0} 💖 • ${completedCount || 0} Oyun • ${notesCount} Aşk Notu</div>
+        <div><strong>🕒 Son Kayıt:</strong> ${savedTime}</div>
+      </div>
+      <div class="sf-card-box">
+        <strong style="display:block;margin-bottom:8px;">💾 Kayıt Yönetimi</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="sf-m-save" class="btn btn-sm btn-green">💾 Şimdi Kaydet</button>
+          <button type="button" id="sf-m-load" class="btn btn-sm btn-primary">☁️ Buluttan Yükle</button>
+          <button type="button" id="sf-m-exp" class="btn btn-sm">📋 JSON Kopyala</button>
+          <button type="button" id="sf-m-imp" class="btn btn-sm">📥 JSON Yükle</button>
+          <button type="button" id="sf-m-cloud" class="btn btn-sm btn-gold">☁️ Bulut Ayarı ${cloudOn ? '(Aktif ✓)' : 'Bağla'}</button>
+          <button type="button" id="sf-m-del" class="btn btn-sm" style="border-color:rgba(244,63,94,0.55);color:#fda4af;">🗑️ Bu Odayı Sıfırla</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('sf-m-copy').onclick = () => {
+      navigator.clipboard?.writeText(inviteUrl);
+      beep(740, 0.07);
+      document.getElementById('sf-m-copy').textContent = '✅ Kopyalandı';
     };
-  }
-  if (btnReload) {
-    btnReload.onclick = async () => {
-      const code = SYNC.getRoomCode() || roomInput.value.trim() || '2026';
+    document.getElementById('sf-m-save').onclick = async () => {
+      if (!SYNC.isConnected()) await connectToRoom(code);
+      pushStatsToCloud(false);
+      beep(780, 0.08, 'triangle');
+      openSettingsModal();
+    };
+    document.getElementById('sf-m-load').onclick = async (ev) => {
+      const btn = ev.currentTarget;
+      btn.disabled = true; btn.textContent = '⏳ Yükleniyor...';
       if (!SYNC.isConnected()) await connectToRoom(code);
       else {
         const fresh = await SYNC.readRoom(code, 2);
@@ -163,31 +218,65 @@
         else if (activeTab === 'draw') syncDrawUI();
         else if (activeTab === 'lovewall') renderLoveWallNotes();
       }
-      btnReload.textContent = '✅ Yüklendi';
       beep(660, 0.08, 'triangle');
-      setTimeout(() => { btnReload.textContent = '⬇️ Yükle'; }, 1500);
+      openSettingsModal();
     };
-  }
-  if (btnReset) {
-    btnReset.onclick = async () => {
-      const code = SYNC.getRoomCode() || roomInput.value.trim() || '2026';
-      const delCloud = confirm(`Oda ${code} için tüm skorlar, Aşk Panosu ve çizimler Google Firebase buluttan ve bu tarayıcıdan TAMAMEN silinsin mi?\n\n(Tamam = Buluttan Sil & Sıfırla, İptal = Vazgeç)`);
-      if (!delCloud) return;
-      arenaScore = { fatih: 0, doga: 0 };
-      completedCount = 0;
-      localStatsAt = 0;
-      lsDel('sf_arena_score');
-      lsDel('sf_completed');
-      lsDel('sf_stats_at');
-      lsDel('sf_love_notes');
-      renderScorePills();
-      await SYNC.deleteRoom(code);
-      if (activeTab === 'lovewall') renderLoveWallNotes();
-      else if (activeTab === 'draw') renderDrawGame();
-      else if (activeTab === 'mostlikely') syncMostLikelyUI();
-      beep(320, 0.14, 'sawtooth');
+    document.getElementById('sf-m-exp').onclick = () => {
+      const payload = JSON.stringify({ arenaScore, completedCount, savedAt: localStatsAt || Date.now(), lovewall: (SYNC.getCached() && SYNC.getCached().lovewall) || null });
+      navigator.clipboard?.writeText(payload);
+      beep(720, 0.07);
+      document.getElementById('sf-m-exp').textContent = '✅ Kopyalandı';
     };
+    document.getElementById('sf-m-imp').onclick = async () => {
+      const str = prompt('JSON kayıt metnini yapıştırın:');
+      if (!str) return;
+      try {
+        const p = JSON.parse(str);
+        if (p.arenaScore) arenaScore = { fatih: Number(p.arenaScore.fatih || 0), doga: Number(p.arenaScore.doga || 0) };
+        if (typeof p.completedCount === 'number') completedCount = p.completedCount;
+        renderScorePills();
+        if (!SYNC.isConnected()) await connectToRoom(code);
+        pushStatsToCloud(false);
+        if (p.lovewall && typeof p.lovewall === 'object') await SYNC.putSub('lovewall', p.lovewall);
+        beep(780, 0.09, 'triangle');
+        openSettingsModal();
+      } catch (_) { alert('Geçersiz JSON kayıt metni.'); }
+    };
+    document.getElementById('sf-m-cloud').onclick = async () => {
+      if (!CLOUD || !CLOUD.setUrl) return;
+      const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', CLOUD.getUrl());
+      if (val === null) return;
+      const saved = CLOUD.setUrl(val);
+      updateCloudMenuBadge();
+      if (saved) await connectToRoom(code);
+      else SYNC.disconnect();
+      openSettingsModal();
+    };
+    document.getElementById('sf-m-del').onclick = async () => {
+      if (confirm(`Oda ${code} kaydı hem BULUTTAN hem bu cihazdan tamamen silinsin mi?`) && confirm('Emin misiniz? Bu işlem geri alınamaz!')) {
+        arenaScore = { fatih: 0, doga: 0 };
+        completedCount = 0;
+        localStatsAt = 0;
+        lsDel('sf_arena_score');
+        lsDel('sf_completed');
+        lsDel('sf_stats_at');
+        lsDel('sf_love_notes');
+        renderScorePills();
+        await SYNC.deleteRoom(code);
+        if (activeTab === 'lovewall') renderLoveWallNotes();
+        else if (activeTab === 'draw') renderDrawGame();
+        else if (activeTab === 'mostlikely') syncMostLikelyUI();
+        beep(320, 0.14, 'sawtooth');
+        openSettingsModal();
+      }
+    };
+    settingsModal.classList.remove('hidden');
   }
+
+  if (btnCloudMenu) btnCloudMenu.onclick = openSettingsModal;
+  const closeSettingsBtn = document.getElementById('btn-sf-close-settings');
+  if (closeSettingsBtn) closeSettingsBtn.onclick = () => settingsModal?.classList.add('hidden');
+  if (settingsModal) settingsModal.onclick = (e) => { if (e.target === settingsModal) settingsModal.classList.add('hidden'); };
 
   function updateRoomStatus() {
     if (!SYNC.isConnected()) { roomStatus.textContent = '📶 Çevrimdışı'; return; }

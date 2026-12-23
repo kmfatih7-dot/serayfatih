@@ -12,6 +12,7 @@ window.SF_SYNC = (function () {
   let lastDataSig = '';
   let lastPartnerOnline = false;
   let lifecycleBound = false;
+  let pollInFlight = false;
 
   function getBase() {
     return (window.SERAY_CLOUD && window.SERAY_CLOUD.getUrl) ? window.SERAY_CLOUD.getUrl() : '';
@@ -142,22 +143,28 @@ window.SF_SYNC = (function () {
     lsSet('sf_room', roomCode);
     bindLifecycle();
     const data = await readRoom(roomCode, 2);
+    if (clean !== roomCode) return null;
     await patchSub('presence', { [myRole]: Date.now() });
     lastDataSig = JSON.stringify(cached);
     lastPartnerOnline = isPartnerOnline();
     notify(cached);
     stopPolling();
     pollTimer = setInterval(async () => {
-      if (!roomCode || document.visibilityState === 'hidden') return;
-      const fresh = await readRoom(roomCode, 0);
-      const sig = JSON.stringify(fresh);
-      const pOnline = isPartnerOnline();
-      if (sig !== lastDataSig || pOnline !== lastPartnerOnline) {
-        lastDataSig = sig;
-        lastPartnerOnline = pOnline;
-        notify(fresh);
-      }
-    }, 2000);
+      if (!roomCode || document.visibilityState === 'hidden' || pollInFlight) return;
+      pollInFlight = true;
+      try {
+        const target = roomCode;
+        const fresh = await readRoom(target, 0);
+        if (target !== roomCode) return;
+        const sig = JSON.stringify(fresh);
+        const pOnline = isPartnerOnline();
+        if (sig !== lastDataSig || pOnline !== lastPartnerOnline) {
+          lastDataSig = sig;
+          lastPartnerOnline = pOnline;
+          notify(fresh);
+        }
+      } finally { pollInFlight = false; }
+    }, 1000);
     heartbeatTimer = setInterval(() => {
       if (!roomCode || document.visibilityState === 'hidden') return;
       patchSub('presence', { [myRole]: Date.now() }, true);

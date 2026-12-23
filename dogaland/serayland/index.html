@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SERAYLAND v8.0 FINAL — 3D İstanbul Yaşam Simülasyonu &amp; Ev Stüdyosu</title>
+  <title>SERAYLAND FINAL — 3D İstanbul Yaşam Simülasyonu &amp; Ev Stüdyosu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
   <!-- LOBBY -->
   <div id="lobby-screen" class="lobby-screen">
     <div class="lobby-card">
-      <div class="ny-pill">🎄 ✨ SERAYLAND v8.0 • FINAL SÜRÜM ✨ ❄️</div>
+      <div class="ny-pill">🎄 ✨ SERAYLAND • FINAL ✨ ❄️</div>
       <h1 class="lobby-title">SERAYLAND 3D</h1>
       <p class="lobby-sub">2 katlı dev 3D Beylikdüzü villanızı 62+ mobilya &amp; mimari parça, 8 parke, 8 duvar boyası ve sürükle-bırak stüdyo ile özgürce dizin; 8 mini-oyun oynayın, 3D kış bahçesinde bitki yetiştirin, yemek pişirin, kariyerde terfi alın ve eşinizle canlı ekran paylaşın!</p>
 
@@ -36,12 +36,24 @@
       </div>
 
       <div class="room-box">
-        <label for="room-code-input">🔑 4 Haneli Ortak Oda Kodu (Firebase Bulut Kayıtlı)</label>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <label for="room-code-input" style="margin:0;">🔑 Sonsuz Geçerli 4 Haneli Oda Kodu</label>
+          <div style="display:flex;gap:5px;">
+            <button type="button" id="btn-random-code" class="btn btn-xs btn-secondary" title="Yeni kod üret">🎲 Yeni Kod</button>
+            <button type="button" id="btn-copy-code" class="btn btn-xs btn-secondary" title="Kodu kopyala">📋 Kopyala</button>
+            <button type="button" id="btn-copy-link" class="btn btn-xs btn-secondary" title="Davet linkini kopyala">🔗 Link</button>
+          </div>
+        </div>
         <div class="room-input-row">
           <input type="text" id="room-code-input" maxlength="4" inputmode="numeric" placeholder="2026" />
-          <button type="button" id="btn-random-code" class="btn btn-secondary">🎲 Rastgele</button>
         </div>
-        <small>Aynı kodla bağlanın — canlı 3D multiplayer, sesli ekran paylaşımı ve otomatik bulut kaydı.</small>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.1);font-size:12px;">
+          <span id="save-info-badge" style="color:var(--gold);font-weight:700;">☁️ Oda kaydı kontrol ediliyor...</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btn-lobby-reset" class="btn btn-xs btn-secondary hidden" style="border-color:rgba(239,68,68,0.55);color:#fca5a5;">🗑️ Bu Odayı Sıfırla</button>
+            <button type="button" id="btn-lobby-cloud" class="btn btn-xs btn-secondary">☁️ Bulut: Açık ✓</button>
+          </div>
+        </div>
       </div>
 
       <button type="button" id="btn-enter-game" class="btn btn-primary btn-lg">🎄 SERAYLAND Studio’ya Giriş Yap</button>
@@ -52,7 +64,7 @@
   <div id="game-ui" class="game-ui hidden">
     <header class="top-bar">
       <div class="top-left">
-        <a href="../index.html" class="btn btn-xs btn-glass" title="Ana Menüye Dön" style="text-decoration:none;color:var(--gold);font-weight:800;">🏠 Menü</a>
+        <a href="../" onclick="if(window.parent&&window.parent!==window){event.preventDefault();window.parent.postMessage({type:'DOGALAND_HOME'},'*');}else if(location.protocol==='file:'){event.preventDefault();location.href='../index.html';}" class="btn btn-xs btn-glass" title="Ana Menüye Dön" style="text-decoration:none;color:var(--gold);font-weight:800;">🏠 Menü</a>
         <div class="brand-chip">🎄 SERAYLAND 3D</div>
         <div class="stat-chip gold" id="hud-money">₺38.000</div>
         <div class="stat-chip" id="hud-level" title="Yaşam Seviyesi">🏆 Sv.1</div>
@@ -79,7 +91,7 @@
         <button type="button" id="btn-ambient-toggle" class="btn btn-xs btn-glass" title="Ortam Sesi (Şömine / Marmara)">🔇 Ortam</button>
         <button type="button" id="btn-ny-countdown" class="btn btn-xs btn-glass" title="10 Saniyelik Yılbaşı Geri Sayımı & Büyük Havai Fişek">🎆 Sayım</button>
         <div class="net-chip" id="hud-net">📡 Oda</div>
-        <button type="button" id="btn-cloud-save" class="btn btn-xs btn-glass" title="Firebase Buluta Şimdi Kaydet">☁️ Bulut OK</button>
+        <button type="button" id="btn-cloud-save" class="btn btn-xs btn-glass" title="Oda Bilgisi, Bulut Kayıt & Sıfırlama">☁️ Bulut: Açık ✓ ⚙️</button>
         <div class="mode-switch">
           <button type="button" id="btn-mode-play" class="mode-btn active">🏠 Yaşam</button>
           <button type="button" id="btn-mode-build" class="mode-btn">🔨 Ev Diz</button>

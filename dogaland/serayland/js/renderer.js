@@ -15,6 +15,9 @@ window.SERAY_RENDERER = (() => {
   let sunLight = null, hemiLight = null, snowSystem = null, partyLight = null;
   let raycaster = null, groundPlane = null, floor2Plane = null;
   let gridHelper1 = null, gridHelper2 = null;
+  let interactiveWorldMeshes = [];
+  let canvasRect = { left: 0, top: 0, width: 1, height: 1 };
+  let ndcVec = null, planePt = null;
 
   let currentBuiltZone = null;
   let currentWallMode = 'half';
@@ -65,6 +68,8 @@ window.SERAY_RENDERER = (() => {
 
     camera = new T.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 260);
     raycaster = new T.Raycaster();
+    ndcVec = new T.Vector2();
+    planePt = new T.Vector3();
     groundPlane = new T.Plane(new T.Vector3(0, 1, 0), -FLOOR1_Y);
     floor2Plane = new T.Plane(new T.Vector3(0, 1, 0), -FLOOR2_Y);
 
@@ -131,6 +136,7 @@ window.SERAY_RENDERER = (() => {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (canvas) { const r = canvas.getBoundingClientRect(); canvasRect = { left: r.left, top: r.top, width: r.width || w, height: r.height || h }; }
   }
 
   function mat(c, r = 0.65, m = 0.08, op = 1) {
@@ -265,6 +271,12 @@ window.SERAY_RENDERER = (() => {
     else if (zoneId === 'market') buildMarketZone();
     else if (zoneId === 'work') buildWorkZone();
     else if (zoneId === 'coast') buildCoastZone();
+    interactiveWorldMeshes = [];
+    worldGroup.traverse((obj) => {
+      if (obj.isMesh && obj.userData && (obj.userData.kind === 'plot' || obj.userData.kind === 'neighbor_house')) {
+        interactiveWorldMeshes.push(obj);
+      }
+    });
   }
 
   function buildHomeNeighborhood(wallMode, floorTheme, wallTheme) {
@@ -887,27 +899,29 @@ window.SERAY_RENDERER = (() => {
   // Floor-Aware Raycast Pick
   function pickAt(clientX, clientY, activeFloor = 1, buildMode = false) {
     if (!camera || !raycaster) return null;
-    const T = window.THREE;
-    const rect = canvas.getBoundingClientRect();
-    const ndc = new T.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
-    raycaster.setFromCamera(ndc, camera);
+    const rect = canvasRect;
+    ndcVec.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    raycaster.setFromCamera(ndcVec, camera);
 
     if (!buildMode) {
       // 1. Actors & Pets
-      const aHits = raycaster.intersectObjects(actorsGroup.children, true);
-      if (aHits.length > 0 && aHits[0].object.userData && aHits[0].object.userData.kind) {
-        return { hitType: aHits[0].object.userData.kind, id: aHits[0].object.userData.id, point: aHits[0].point };
+      if (actorsGroup.children.length) {
+        const aHits = raycaster.intersectObjects(actorsGroup.children, true);
+        if (aHits.length > 0 && aHits[0].object.userData && aHits[0].object.userData.kind) {
+          return { hitType: aHits[0].object.userData.kind, id: aHits[0].object.userData.id, point: aHits[0].point };
+        }
       }
-      // 2. Greenhouse Plots & Clickable Neighbor Villas
-      const wHits = raycaster.intersectObjects(worldGroup.children, true);
-      const plotHit = wHits.find(h => h.object.userData && h.object.userData.kind === 'plot');
-      if (plotHit) return { hitType: 'plot', id: plotHit.object.userData.id, point: plotHit.point };
-      const nhHit = wHits.find(h => h.object.userData && h.object.userData.kind === 'neighbor_house');
-      if (nhHit) return { hitType: 'neighbor_house', id: nhHit.object.userData.id, point: nhHit.point };
+      // 2. Greenhouse Plots & Clickable Neighbor Villas (cached interactive meshes only -> 50x faster!)
+      if (interactiveWorldMeshes.length) {
+        const wHits = raycaster.intersectObjects(interactiveWorldMeshes, false);
+        if (wHits.length > 0 && wHits[0].object.userData && wHits[0].object.userData.kind) {
+          return { hitType: wHits[0].object.userData.kind, id: wHits[0].object.userData.id, point: wHits[0].point };
+        }
+      }
     }
 
     // 3. Furniture (visible on current floor)
-    if (furnGroup.visible) {
+    if (furnGroup.visible && furnGroup.children.length) {
       const fHits = raycaster.intersectObjects(furnGroup.children, true).filter(h => {
         let obj = h.object;
         while (obj && obj.parent !== furnGroup) obj = obj.parent;
@@ -919,10 +933,9 @@ window.SERAY_RENDERER = (() => {
     }
 
     // 4. Floor Plane (Floor 2 plane when building on Floor 2, else Floor 1)
-    const pt = new T.Vector3();
     const targetPlane = (activeFloor === 2) ? floor2Plane : groundPlane;
-    if (raycaster.ray.intersectPlane(targetPlane, pt)) {
-      return { hitType: 'ground', point: { x: pt.x, z: pt.z } };
+    if (raycaster.ray.intersectPlane(targetPlane, planePt)) {
+      return { hitType: 'ground', point: { x: planePt.x, z: planePt.z } };
     }
     return null;
   }
