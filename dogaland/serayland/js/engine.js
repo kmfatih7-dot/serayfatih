@@ -277,9 +277,23 @@ window.SERAY_ENGINE = (() => {
       if (isRemoteNewer(msg.data, state)) {
         applyRemoteState(msg.data, true);
       }
-    } else if (msg.t === 'pos' && msg.role && msg.role !== myRole && state.players[msg.role]) {
-      const p = state.players[msg.role];
-      p.x = msg.x; p.z = msg.z; p.tx = msg.tx; p.tz = msg.tz; p.zone = msg.zone || 'home'; p.floor = msg.floor || 1;
+    } else if (msg.t === 'pos' && msg.role && state.players[msg.role]) {
+      if (msg.role === myRole && NET.getMode() === 'peer') {
+        myRole = msg.role === 'fatih' ? 'doga' : 'fatih';
+        const newMe = getMe();
+        if (newMe) {
+          uiState.currentZone = newMe.zone || 'home';
+          uiState.activeFloor = newMe.floor || 1;
+          NET.send({ t: 'pos', role: myRole, x: newMe.x, z: newMe.z, tx: newMe.tx, tz: newMe.tz, zone: newMe.zone, floor: newMe.floor || 1, pose: newMe.pose });
+        }
+        emit('onHudUpdate', state, uiState);
+        emit('onToast', `✨ Aynı odadasınız! Karakterin otomatik ${myRole === 'fatih' ? '💙 Fatih' : '💖 Doğa'} olarak ayarlandı.`, 'success');
+      }
+      if (msg.role !== myRole) {
+        const p = state.players[msg.role];
+        p.x = msg.x; p.z = msg.z; p.tx = msg.tx; p.tz = msg.tz; p.zone = msg.zone || 'home'; p.floor = msg.floor || 1;
+        if (msg.pose) p.pose = msg.pose;
+      }
     } else if (msg.t === 'chat' && msg.text) {
       state.chat.push({ from: msg.from, text: msg.text });
       if (state.chat.length > 40) state.chat.shift();
@@ -821,6 +835,7 @@ window.SERAY_ENGINE = (() => {
   }
 
   function cookRecipe(recipeId) {
+    if (uiState.currentZone !== 'home') { emit('onToast', '🍳 Yemek pişirmek için önce 🏡 Villa (Ev) bölgesine dönmelisin!', 'warn'); return false; }
     const rec = DATA.RECIPES.find(r => r.id === recipeId);
     if (!rec) return false;
     if (state.money < rec.cost) { emit('onToast', 'Yetersiz bakiye!', 'warn'); return false; }
@@ -843,7 +858,8 @@ window.SERAY_ENGINE = (() => {
   }
 
   // --- CAREERS & WARDROBE & QUESTS ---
-  function doCareerShift() {
+  function doCareerShift(fromHomeDesk = false) {
+    if (!fromHomeDesk && uiState.currentZone !== 'work') { emit('onToast', '💼 İş vardiyası yapmak için önce 💼 İş bölgesine gitmelisin!', 'warn'); return false; }
     const me = getMe();
     if (me.needs.energy < 20) { emit('onToast', 'Çok yorgunsun! Önce biraz dinlen veya kahve iç.', 'warn'); return false; }
     const c = state.careers[myRole] || { level: 1, xp: 0 };
@@ -1001,6 +1017,7 @@ window.SERAY_ENGINE = (() => {
       const ch = dlg.qObj && dlg.qObj.choices[choiceIdx];
       if (!kid || !ch) return '';
       if (ch.cost && state.money < ch.cost) { emit('onToast', `Yetersiz bakiye (₺${ch.cost} gerekli).`, 'warn'); return null; }
+      if (ch.cost && state.money < ch.cost) { emit('onToast', `Yetersiz bakiye (₺${ch.cost} gerekli).`, 'warn'); return null; }
       if (ch.cost) state.money -= ch.cost;
       if (ch.grade) kid.grade = Math.max(30, Math.min(100, (kid.grade || 75) + ch.grade));
       if (ch.hap) me.needs.happiness = Math.min(100, me.needs.happiness + ch.hap);
@@ -1103,12 +1120,12 @@ window.SERAY_ENGINE = (() => {
 
     if (def.action === 'cinema') { me.pose = 'sit'; emit('onOpenModal', 'cinema'); return; }
     if (def.action === 'family') { emit('onOpenModal', 'family'); return; }
-    if (def.action === 'homework') { me.pose = 'sit'; emit('onOpenModal', 'school'); return; }
+    if (def.action === 'homework') { me.pose = 'sit'; emit('onOpenModal', 'school', true); return; }
     if (def.action === 'cook') { emit('onOpenModal', 'kitchen'); return; }
     if (def.action === 'wardrobe') { emit('onOpenModal', 'wardrobe'); return; }
     if (def.action === 'party') { me.pose = 'dance'; toggleHouseParty(); return; }
     if (def.action === 'piano' || def.action === 'fun') { me.pose = 'sit'; emit('onOpenModal', 'fun'); return; }
-    if (def.action === 'work') { me.pose = 'sit'; doCareerShift(); return; }
+    if (def.action === 'work') { me.pose = 'sit'; doCareerShift(true); return; }
 
     if (def.action === 'bbq' || def.id.includes('fireplace') || def.id.includes('firepit')) {
       me.pose = 'warm';
@@ -1148,6 +1165,7 @@ window.SERAY_ENGINE = (() => {
       addXp(12); popAtMe(`${def.icon} +16 Mutluluk`, 'rgba(139,92,246,0.92)');
       emit('onToast', `${def.icon} ${def.label || def.name}!`, 'success');
     }
+    NET.send({ t: 'pos', role: myRole, x: me.x, z: me.z, tx: me.tx, tz: me.tz, zone: me.zone, floor: me.floor, pose: me.pose });
     broadcastState();
     emit('onHudUpdate', state, uiState);
   }
@@ -1185,6 +1203,7 @@ window.SERAY_ENGINE = (() => {
   }
 
   function buyMarketItem(itemId) {
+    if (uiState.currentZone !== 'market') { emit('onToast', '🛒 Alışveriş yapmak için önce 🛒 Market bölgesine gitmelisin!', 'warn'); return; }
     const it = DATA.MARKET_ITEMS.find(x => x.id === itemId); if (!it) return;
     if (state.money < it.price) { emit('onToast', 'Yetersiz bakiye!', 'warn'); return; }
     state.money -= it.price; state.bag[itemId] = (state.bag[itemId] || 0) + 1;
@@ -1231,6 +1250,7 @@ window.SERAY_ENGINE = (() => {
   }
   function triggerFireworks() {
     RENDER.launchFireworks(); AUDIO.sfx('firework');
+    NET.send({ t: 'fireworks' });
     if (state) { getMe().needs.happiness = Math.min(100, getMe().needs.happiness + 12); getMe().needs.fun = Math.min(100, getMe().needs.fun + 10); addXp(15); emit('onHudUpdate', state, uiState); }
     emit('onToast', '🎆 Gökyüzünde 3D Yılbaşı Havai Fişek Şöleni!', 'success');
   }

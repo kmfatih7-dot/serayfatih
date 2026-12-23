@@ -515,7 +515,8 @@ window.SERAY_RENDERER = (() => {
   }
 
   function buildCoastZone() {
-    const sea = new window.THREE.Mesh(new T.PlaneGeometry(160, 48), new T.MeshStandardMaterial({ map: TEX.getWaterTex(), roughness: 0.14, metalness: 0.38 }));
+    const T = window.THREE;
+    const sea = new T.Mesh(new T.PlaneGeometry(160, 48), new T.MeshStandardMaterial({ map: TEX.getWaterTex(), roughness: 0.14, metalness: 0.38 }));
     sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.01, -20); worldGroup.add(sea);
     addBox(worldGroup, 68, 0.34, 20, '#cbd5e1', 0, 0.15, 6);
     addPineTree(worldGroup, 0, 1, 2.4);

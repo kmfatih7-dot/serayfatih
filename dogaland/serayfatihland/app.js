@@ -1,7 +1,9 @@
 (function () {
   const D = window.SF_DATA;
   const SYNC = window.SF_SYNC;
+  const NET = window.SF_NET;
   const view = document.getElementById('sf-view');
+  const partnerBar = document.getElementById('sf-partner-bar');
   const scorePill = document.getElementById('sf-score-pill');
   const arenaPill = document.getElementById('sf-arena-pill');
   function lsGet(k, def = '') { try { return localStorage.getItem(k) || def; } catch (_) { return def; } }
@@ -47,6 +49,9 @@
     lsSet('sf_stats_at', String(localStatsAt));
     lsSet('sf_arena_score', JSON.stringify(arenaScore));
     lsSet('sf_completed', String(completedCount));
+    if (NET && NET.isConnected()) {
+      NET.send({ t: 'stats', arenaScore, completedCount, savedAt: localStatsAt });
+    }
     if (SYNC.isConnected()) {
       SYNC.putSub('stats', { arenaScore, completedCount, savedAt: localStatsAt }, keepalive);
     }
@@ -124,12 +129,118 @@
   }
   refreshRoleUI();
   const urlRoomParam = new URLSearchParams(window.location.search).get('room');
-  roomInput.value = (urlRoomParam ? urlRoomParam.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase().slice(0, 8) : '') || lsGet('sf_room', '2026');
+  const initRoomCode = (NET ? NET.parseRoomCode(urlRoomParam || '') : '') || lsGet('sf_room', '2026') || '2026';
+  roomInput.value = initRoomCode;
+
+  const TAB_LABELS = {
+    home: '🏠 Ana Menü', xox: '❌⭕ XOX 2P', rps: '✊✋✌️ Taş-Kağıt-Makas', memory: '🧩 Hafıza 2P',
+    bomb: '💣 Bomba Pasla', thisorthat: '⚖️ Bu Mu O Mu?', reflex: '⚡ Refleks 2P', wavelength: '📡 Zihin Dalgası',
+    wordchain: '🎯 Kelime Zinciri', trivia: '🧠 Hızlı Trivia', mostlikely: '🔥 Kim Daha Çok?', draw: '🎨 Çiz & Bil',
+    emoji: '🎬 Emoji Sinema', fivesec: '⏱️ 5 Saniye', codename: '🔐 Şifre Çöz', truthlie: '🕵️ 2 Doğru 1 Yalan',
+    duel: '💘 2P Düello', tests: '❤️ Testler', cards: '🃏 Sohbet', planner: '🎲 Date & Çark', lovewall: '💌 Aşk Panosu'
+  };
+  let partnerTab = null;
+  let netPingMs = 0;
+
+  function showPartnerBanner(text, joinTab) {
+    if (!partnerBar) return;
+    partnerBar.innerHTML = `<span>${text}</span>${joinTab && joinTab !== activeTab ? `<button type="button" class="btn btn-sm btn-green" id="sf-join-partner-tab">🚀 Aynı Oyuna Katıl →</button>` : ''}`;
+    partnerBar.classList.remove('hidden');
+    const jBtn = document.getElementById('sf-join-partner-tab');
+    if (jBtn && joinTab) jBtn.onclick = () => { setTab(joinTab); partnerBar.classList.add('hidden'); };
+  }
+
+  if (NET) {
+    NET.setCallbacks({
+      onStatus: (info) => {
+        netPingMs = info.pingMs || 0;
+        updateRoomStatus();
+      },
+      onPeerJoined: (m) => {
+        NET.send({ t: 'hello', role: SYNC.getRole(), tab: activeTab, mode: m });
+        NET.send({ t: 'stats', arenaScore, completedCount, savedAt: localStatsAt });
+        updateRoomStatus();
+        beep(820, 0.09, 'triangle');
+      },
+      onPeerLeft: () => {
+        updateRoomStatus();
+      },
+      onMessage: async (msg) => {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.t === 'hello') {
+          // İki kişi yanlışlıkla aynı rolü seçtiyse katılan Peer otomatik diğer role geçer (FatihLand kolaylığı!)
+          if (msg.role && msg.role === SYNC.getRole() && NET.getMode() === 'peer') {
+            const autoRole = msg.role === 'fatih' ? 'doga' : 'fatih';
+            SYNC.setRole(autoRole);
+            refreshRoleUI();
+            NET.send({ t: 'hello', role: autoRole, tab: activeTab, mode: 'peer' });
+            showPartnerBanner(`✨ Aynı odadasınız! Rolün otomatik ${autoRole === 'fatih' ? '💙 Fatih' : '💖 Doğa'} olarak ayarlandı.`, msg.tab !== 'home' ? msg.tab : null);
+          } else if (msg.tab && msg.tab !== 'home' && msg.tab !== activeTab) {
+            partnerTab = msg.tab;
+            const pName = msg.role === 'fatih' ? '💙 Fatih' : '💖 Doğa';
+            showPartnerBanner(`${pName} şu an "${TAB_LABELS[msg.tab] || msg.tab}" oyununda!`, msg.tab);
+          }
+          updateRoomStatus();
+        } else if (msg.t === 'tab') {
+          partnerTab = msg.tab;
+          if (msg.tab && msg.tab !== 'home' && msg.tab !== activeTab) {
+            const pName = msg.role === 'fatih' ? '💙 Fatih' : '💖 Doğa';
+            showPartnerBanner(`${pName} şu an "${TAB_LABELS[msg.tab] || msg.tab}" oyununu açtı!`, msg.tab);
+          } else if (msg.tab === activeTab && partnerBar) {
+            partnerBar.classList.add('hidden');
+          }
+        } else if (msg.t === 'stats') {
+          hydrateStatsFromCloud({ stats: msg }, false);
+        } else if (msg.t === 'ml') {
+          const c = SYNC.getCached();
+          if (!c.mostlikely) c.mostlikely = {};
+          if (!c.mostlikely[msg.key]) c.mostlikely[msg.key] = {};
+          c.mostlikely[msg.key][msg.role] = msg.pick;
+          if (activeTab === 'mostlikely') syncMostLikelyUI();
+        } else if (msg.t === 'ml_idx') {
+          if (typeof msg.idx === 'number') { mlIdx = msg.idx; if (activeTab === 'mostlikely') renderMostLikely(); }
+        } else if (msg.t === 'draw') {
+          const c = SYNC.getCached();
+          c.draw = { img: msg.img, by: msg.by, ts: msg.ts };
+          if (activeTab === 'draw') syncDrawUI();
+        } else if (msg.t === 'love') {
+          const c = SYNC.getCached();
+          if (!c.lovewall) c.lovewall = {};
+          if (msg.note && msg.note.id) c.lovewall[msg.note.id] = msg.note;
+          if (activeTab === 'lovewall') renderLoveWallNotes();
+        } else if (msg.t === 'xox' && msg.state) {
+          xoxState = normXOX(msg.state);
+          if (activeTab === 'xox') drawXOX();
+        } else if (msg.t === 'rps_pick' && msg.role && msg.pick) {
+          applyRpsPick(msg.role, msg.pick, msg.round, false);
+        } else if (msg.t === 'rps' && msg.state) {
+          rpsState = normRPS(msg.state);
+          if (activeTab === 'rps') drawRPS();
+        } else if (msg.t === 'mem' && msg.state) {
+          memState = normMem(msg.state);
+          if (activeTab === 'memory') drawMemory();
+        } else if (msg.t === 'bomb' && msg.state) {
+          bombState = normBomb(msg.state);
+          if (activeTab === 'bomb') drawBomb();
+        } else if (msg.t === 'tot') {
+          const c = SYNC.getCached();
+          if (!c.tot) c.tot = {};
+          if (!c.tot[msg.key]) c.tot[msg.key] = {};
+          c.tot[msg.key][msg.role] = msg.pick;
+          if (activeTab === 'thisorthat') syncThisOrThatUI();
+        } else if (msg.t === 'tot_idx' && typeof msg.idx === 'number') {
+          totIdx = msg.idx;
+          if (activeTab === 'thisorthat') renderThisOrThat();
+        }
+      }
+    });
+  }
 
   async function connectToRoom(code) {
-    const clean = (code || roomInput.value || '2026').trim() || '2026';
+    const clean = (NET ? NET.parseRoomCode(code || roomInput.value || '2026') : '') || (code || roomInput.value || '2026').trim() || '2026';
     roomInput.value = clean;
     btnConnect.textContent = '⏳...';
+    if (NET) NET.enterRoom(clean, () => { updateRoomStatus(); });
     const data = await SYNC.connect(clean, SYNC.getRole());
     btnConnect.textContent = '🔌 Ayrıl';
     if (data && data.stats) {
@@ -141,13 +252,15 @@
     updateCloudMenuBadge();
   }
 
-  btnFatih.onclick = () => { SYNC.setRole('fatih'); refreshRoleUI(); beep(540, 0.05); };
-  btnDoga.onclick = () => { SYNC.setRole('doga'); refreshRoleUI(); beep(640, 0.05); };
+  btnFatih.onclick = () => { SYNC.setRole('fatih'); refreshRoleUI(); if (NET && NET.isConnected()) NET.send({ t: 'hello', role: 'fatih', tab: activeTab }); beep(540, 0.05); };
+  btnDoga.onclick = () => { SYNC.setRole('doga'); refreshRoleUI(); if (NET && NET.isConnected()) NET.send({ t: 'hello', role: 'doga', tab: activeTab }); beep(640, 0.05); };
   btnConnect.onclick = async () => {
     if (SYNC.isConnected()) {
+      if (NET) NET.cleanup();
       SYNC.disconnect();
       btnConnect.textContent = '☁️ Bağlan';
       roomStatus.textContent = '📶 Çevrimdışı';
+      if (partnerBar) partnerBar.classList.add('hidden');
       return;
     }
     await connectToRoom(roomInput.value.trim() || '2026');
@@ -279,17 +392,30 @@
   if (settingsModal) settingsModal.onclick = (e) => { if (e.target === settingsModal) settingsModal.classList.add('hidden'); };
 
   function updateRoomStatus() {
-    if (!SYNC.isConnected()) { roomStatus.textContent = '📶 Çevrimdışı'; return; }
-    const pOnline = SYNC.isPartnerOnline();
+    const p2pOn = !!(NET && NET.isConnected());
+    if (!SYNC.isConnected() && !p2pOn) { roomStatus.textContent = '📶 Çevrimdışı'; return; }
+    const code = (NET && NET.getRoomCode()) || SYNC.getRoomCode() || roomInput.value;
+    const pOnline = p2pOn || SYNC.isPartnerOnline();
     const pName = SYNC.getRole() === 'fatih' ? 'Doğa' : 'Fatih';
-    roomStatus.textContent = pOnline ? `🟢 Oda ${SYNC.getRoomCode()} • ${pName} Online!` : `🟡 Oda ${SYNC.getRoomCode()} • Bekleniyor`;
+    roomStatus.textContent = pOnline
+      ? `🟢 Oda ${code} • ${pName} Bağlı${p2pOn && netPingMs ? ' (' + netPingMs + 'ms)' : ''}`
+      : `📡 Oda ${code} • ${pName} Bekleniyor`;
   }
   SYNC.onUpdate((data) => {
     updateRoomStatus();
     hydrateStatsFromCloud(data, false);
+    if (data && data.xox && (data.xox.updatedAt || 0) > (xoxState.updatedAt || 0)) xoxState = normXOX(data.xox);
+    if (data && data.rps && (data.rps.updatedAt || 0) > (rpsState.updatedAt || 0)) rpsState = normRPS(data.rps);
+    if (data && data.memory && (data.memory.updatedAt || 0) > (memState.updatedAt || 0)) memState = normMem(data.memory);
+    if (data && data.bomb && (data.bomb.updatedAt || 0) > (bombState.updatedAt || 0)) bombState = normBomb(data.bomb);
     if (activeTab === 'mostlikely') syncMostLikelyUI();
     else if (activeTab === 'draw') syncDrawUI();
     else if (activeTab === 'lovewall') renderLoveWallNotes();
+    else if (activeTab === 'xox') drawXOX();
+    else if (activeTab === 'rps') drawRPS();
+    else if (activeTab === 'memory') drawMemory();
+    else if (activeTab === 'bomb') drawBomb();
+    else if (activeTab === 'thisorthat') syncThisOrThatUI();
   });
 
   // Sekme aniden kapanınca skorları keepalive ile buluta garanti yaz
@@ -302,15 +428,103 @@
   window.addEventListener('pagehide', flushStats);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStats(); });
 
-  // Otomatik Google Firebase oda bağlantısı (gizli sekme dahil 2026 odasını anında çeker)
-  setTimeout(() => { connectToRoom(roomInput.value.trim() || '2026'); }, 120);
+  // --- FATİHLAND TARZI GİRİŞ LOBİSİ ---
+  const lobbyEl = document.getElementById('sf-lobby');
+  const lCode = document.getElementById('sf-lobby-code');
+  const lFatih = document.getElementById('lobby-pick-fatih');
+  const lDoga = document.getElementById('lobby-pick-doga');
+  const lBadge = document.getElementById('sf-lobby-badge');
+  const lReset = document.getElementById('sf-lobby-reset');
+  const lCloud = document.getElementById('sf-lobby-cloud');
+  let lobbyReqId = 0;
+
+  function refreshLobbyRoles() {
+    const r = SYNC.getRole();
+    if (lFatih) lFatih.classList.toggle('active', r === 'fatih');
+    if (lDoga) lDoga.classList.toggle('active', r === 'doga');
+  }
+  async function refreshLobbyBadge() {
+    if (!lCode || !lBadge) return;
+    const code = (NET ? NET.parseRoomCode(lCode.value) : lCode.value.trim()) || '';
+    const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+    if (lCloud) { lCloud.textContent = cloudOn ? '☁️ Bulut: Açık ✓' : '☁️ Bulut: Kapalı'; lCloud.classList.toggle('btn-green', cloudOn); }
+    if (!code) { lBadge.textContent = '🔑 4 haneli oda kodunu gir (Örn: 2026)'; lReset?.classList.add('hidden'); return; }
+    lBadge.textContent = cloudOn ? `☁️ Oda ${code}: Bulut kontrol ediliyor...` : `✨ Oda ${code}: Yeni Oda`;
+    lReset?.classList.add('hidden');
+    if (cloudOn) {
+      const rid = ++lobbyReqId;
+      const d = await SYNC.readRoom(code, 1);
+      if (rid !== lobbyReqId) return;
+      if (d && (d.stats || d.lovewall || d.mostlikely)) {
+        const st = d.stats || {};
+        const sc = st.arenaScore || { fatih: 0, doga: 0 };
+        lBadge.textContent = `☁️ Oda ${code} (Bulut): 💙 ${sc.fatih || 0} — ${sc.doga || 0} 💖 • ${st.completedCount || 0} Oyun`;
+        lReset?.classList.remove('hidden');
+      } else {
+        lBadge.textContent = `✨ Oda ${code}: Yeni Oda (İlerleme buluta kaydedilir)`;
+      }
+    }
+  }
+  if (lobbyEl && lCode) {
+    lCode.value = initRoomCode;
+    refreshLobbyRoles();
+    refreshLobbyBadge();
+    lFatih.onclick = () => { SYNC.setRole('fatih'); refreshLobbyRoles(); refreshRoleUI(); beep(540, 0.05); };
+    lDoga.onclick = () => { SYNC.setRole('doga'); refreshLobbyRoles(); refreshRoleUI(); beep(640, 0.05); };
+    lCode.addEventListener('input', refreshLobbyBadge);
+    document.getElementById('sf-lobby-rand').onclick = () => { lCode.value = NET ? NET.generateRoomCode() : String(Math.floor(1000 + Math.random() * 9000)); beep(600, 0.05); refreshLobbyBadge(); };
+    document.getElementById('sf-lobby-copy').onclick = () => { const c = lCode.value.trim(); if (c) { navigator.clipboard?.writeText(c); beep(720, 0.06); } };
+    document.getElementById('sf-lobby-link').onclick = () => {
+      const c = (NET ? NET.parseRoomCode(lCode.value) : lCode.value.trim()) || '2026';
+      const cloudOn = !!(CLOUD && CLOUD.isEnabled && CLOUD.isEnabled());
+      let u = '';
+      try {
+        if (window.parent && window.parent !== window && /^https?:/.test(window.parent.location.protocol)) {
+          u = `${window.parent.location.origin}${window.parent.location.pathname.replace(/\/index\.html$/i, '/')}?oyun=serayfatihland&room=${c}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+        }
+      } catch (_) {}
+      if (!u) u = `${window.location.origin}${window.location.pathname.replace(/\/index\.html$/i, '/')}?room=${c}${cloudOn ? '&cloud=' + encodeURIComponent(CLOUD.getUrl()) : ''}`;
+      navigator.clipboard?.writeText(u); beep(740, 0.06);
+    };
+    lCloud.onclick = () => {
+      if (!CLOUD || !CLOUD.setUrl) return;
+      const val = prompt('☁️ Firebase Realtime Database URL (boş = kapat):', CLOUD.getUrl());
+      if (val === null) return;
+      CLOUD.setUrl(val); updateCloudMenuBadge(); refreshLobbyBadge();
+    };
+    lReset.onclick = async () => {
+      const c = (NET ? NET.parseRoomCode(lCode.value) : lCode.value.trim()) || '';
+      if (!c) return;
+      if (confirm(`Oda ${c} kaydı hem BULUTTAN hem bu cihazdan tamamen silinsin mi?`) && confirm('Emin misiniz? Bu işlem geri alınamaz!')) {
+        await SYNC.deleteRoom(c); refreshLobbyBadge();
+      }
+    };
+    document.getElementById('sf-lobby-enter').onclick = async () => {
+      const c = (NET ? NET.parseRoomCode(lCode.value) : lCode.value.trim()) || '2026';
+      const enterBtn = document.getElementById('sf-lobby-enter');
+      enterBtn.disabled = true; enterBtn.textContent = '☁️ Odaya bağlanılıyor...';
+      await connectToRoom(c);
+      lobbyEl.classList.add('hidden');
+      enterBtn.disabled = false; enterBtn.textContent = '💘 Odaya Gir ve Başla';
+      beep(780, 0.09, 'triangle');
+    };
+  } else {
+    setTimeout(() => { connectToRoom(roomInput.value.trim() || '2026'); }, 120);
+  }
 
   function setTab(tab) {
     registerCleanup(null);
     activeTab = tab;
     document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (NET && NET.isConnected()) NET.send({ t: 'tab', tab, role: SYNC.getRole() });
+    if (partnerBar && tab === partnerTab) partnerBar.classList.add('hidden');
     beep(520, 0.05);
     if (tab === 'home') renderHome();
+    else if (tab === 'xox') renderXOX();
+    else if (tab === 'rps') renderRPS();
+    else if (tab === 'memory') renderMemory();
+    else if (tab === 'bomb') renderBomb();
+    else if (tab === 'thisorthat') renderThisOrThat();
     else if (tab === 'reflex') renderReflexDuel();
     else if (tab === 'wavelength') renderWavelength();
     else if (tab === 'wordchain') renderWordChain();
@@ -334,6 +548,11 @@
   // --- 0) STÜDYO ANA SAYFA ---
   function renderHome() {
     const cards = [
+      { tab: 'xox', kind: 'game', ico: '❌⭕', tag: '☁️ Canlı 2P Online • Sıra Tabanlı', title: 'Canlı XOX 2P', desc: 'İki ayrı bilgisayardan anlık sırayla 3×3 XOX kapışması! Fatih ❌ vs Doğa ⭕!' },
+      { tab: 'rps', kind: 'game', ico: '✊✋✌️', tag: '☁️ Canlı 2P Gizli Seçim • Bo5', title: 'Taş-Kağıt-Makas 2P', desc: 'İki cihazdan gizlice seçimini kilitle! İkiniz de seçince aynı anda açılır, 3 olan kazanır!' },
+      { tab: 'memory', kind: 'game', ico: '🧩', tag: '☁️ Canlı 2P Online • 4×4 Kart', title: 'Çift Hafıza Kartları 2P', desc: 'İstanbul & çift ikonlu 16 kartı sırayla aç! Eşleştirirsen puan ve ekstra sıra senin!' },
+      { tab: 'bomb', kind: 'game', ico: '💣', tag: '☁️ Canlı 2P Tiktak • Panik', title: 'Bomba Pasla 2P', desc: 'Süre gizlice işlerken kategoriden kelime yazıp bombayı eşine pasla — elinde patlayan kaybeder!' },
+      { tab: 'thisorthat', kind: 'game', ico: '⚖️', tag: '☁️ Canlı 2P Oylama • 25 İkilem', title: 'Bu Mu O Mu? (Çift Uyumu)', desc: '25 keyifli İstanbul & ilişki ikileminde iki cihazdan aynı anda oy verin, uyum yüzdenizi ölçün!' },
       { tab: 'reflex', kind: 'game', ico: '⚡', tag: '2P Aynı Ekran • Ms Ölçer', title: 'Refleks Düellosu (Best of 5)', desc: 'Ekran yeşile döndüğü milisaniyede bas! Fatih (A / Sol) vs Doğa (L / Sağ) — erken basana ceza!' },
       { tab: 'wavelength', kind: 'game', ico: '📡', tag: '180° Radar Kadran • Telepati', title: 'Zihin Dalgası (Wavelength)', desc: 'Gizli hedef noktasına göre tek ipucu ver, eşin 180° radar ibresini tam üstüne getirsin!' },
       { tab: 'wordchain', kind: 'game', ico: '🎯', tag: '8 Sn Canlı Sayaç • 2P', title: 'Kelime Zinciri (Son Harf)', desc: 'Son harften yeni kelime türet, 8 saniye bitmeden gönder! Tekrar yasak, süre biterse elenirsin!' },
@@ -357,11 +576,11 @@
         <div class="home-hero">
           <div>
             <h2>SERAYFATİHLAND ARENA 💘</h2>
-            <p>15 modluk saf 2P oyun &amp; çift stüdyosu! Oturum Skoru: <b>💙 Fatih ${arenaScore.fatih} — ${arenaScore.doga} Doğa 💖</b></p>
+            <p>20 modluk saf 2P online oyun &amp; çift stüdyosu! Oturum Skoru: <b>💙 Fatih ${arenaScore.fatih} — ${arenaScore.doga} Doğa 💖</b></p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="btn ${filter === 'all' ? 'btn-primary' : ''}" data-hf="all">✨ Tümü (15)</button>
-            <button class="btn ${filter === 'game' ? 'btn-primary' : ''}" data-hf="game">🎮 Saf Oyunlar (11)</button>
+            <button class="btn ${filter === 'all' ? 'btn-primary' : ''}" data-hf="all">✨ Tümü (20)</button>
+            <button class="btn ${filter === 'game' ? 'btn-primary' : ''}" data-hf="game">🎮 Saf Oyunlar (16)</button>
             <button class="btn ${filter === 'extra' ? 'btn-primary' : ''}" data-hf="extra">❤️ Test &amp; Sohbet (4)</button>
             <button class="btn btn-gold" id="btn-quick-random">🎲 Rastgele Oyun</button>
           </div>
@@ -1317,18 +1536,26 @@
       beep(pick === 'fatih' ? 540 : 680, 0.09, 'triangle');
       document.getElementById('ml-vote-fatih').classList.toggle('picked', pick === 'fatih');
       document.getElementById('ml-vote-doga').classList.toggle('picked', pick === 'doga');
+      const key = 'q' + (mlIdx % D.MOST_LIKELY.length);
+      if (NET && NET.isConnected()) {
+        const c = SYNC.getCached();
+        if (!c.mostlikely) c.mostlikely = {};
+        if (!c.mostlikely[key]) c.mostlikely[key] = {};
+        c.mostlikely[key][SYNC.getRole()] = pick;
+        NET.send({ t: 'ml', key, role: SYNC.getRole(), pick });
+        syncMostLikelyUI();
+      }
       if (SYNC.isConnected()) {
-        const key = 'q' + (mlIdx % D.MOST_LIKELY.length);
         await SYNC.patchSub(`mostlikely/${key}`, { [SYNC.getRole()]: pick });
         syncMostLikelyUI();
-      } else {
+      } else if (!(NET && NET.isConnected())) {
         document.getElementById('ml-live-res').textContent = `Seçiminiz: ${pick === 'fatih' ? '💙 Fatih!' : '💖 Doğa!'} — Bakalım itiraz var mı? 😂`;
       }
     };
     document.getElementById('ml-vote-fatih').onclick = () => cast('fatih');
     document.getElementById('ml-vote-doga').onclick = () => cast('doga');
-    document.getElementById('ml-next').onclick = () => { mlIdx++; renderMostLikely(); };
-    document.getElementById('ml-rand').onclick = () => { mlIdx = Math.floor(Math.random() * D.MOST_LIKELY.length); renderMostLikely(); };
+    document.getElementById('ml-next').onclick = () => { mlIdx++; if (NET && NET.isConnected()) NET.send({ t: 'ml_idx', idx: mlIdx }); renderMostLikely(); };
+    document.getElementById('ml-rand').onclick = () => { mlIdx = Math.floor(Math.random() * D.MOST_LIKELY.length); if (NET && NET.isConnected()) NET.send({ t: 'ml_idx', idx: mlIdx }); renderMostLikely(); };
     syncMostLikelyUI();
   }
 
@@ -1407,7 +1634,9 @@
     }
     async function pushCanvas() {
       const img = cv.toDataURL('image/jpeg', 0.55);
-      await SYNC.putSub('draw', { img, by: SYNC.getRole(), ts: Date.now() });
+      const ts = Date.now();
+      if (NET && NET.isConnected()) NET.send({ t: 'draw', img, by: SYNC.getRole(), ts });
+      await SYNC.putSub('draw', { img, by: SYNC.getRole(), ts });
     }
 
     cv.addEventListener('pointerdown', start);
@@ -1533,6 +1762,7 @@
       const local = lsJson('sf_love_notes', []);
       local.unshift(note);
       lsSet('sf_love_notes', JSON.stringify(local.slice(0, 30)));
+      if (NET && NET.isConnected()) NET.send({ t: 'love', note });
       if (SYNC.isConnected()) {
         await SYNC.patchSub('lovewall', { [note.id]: note });
       }
@@ -1562,6 +1792,486 @@
         <small>${n.author} • ${n.date || ''}</small>
       </div>
     `).join('');
+  }
+
+  // ============================================================================
+  // YENİ CANLI 2P ONLINE OYUNLAR (XOX, TAŞ-KAĞIT-MAKAS, HAFIZA, BOMBA, BU MU O MU)
+  // ============================================================================
+  function isLive2P() { return !!((NET && NET.isConnected()) || SYNC.isPartnerOnline()); }
+  function normXOX(s) {
+    const b = Array(9).fill('');
+    if (s && s.board) { for (let i = 0; i < 9; i++) b[i] = s.board[i] || ''; }
+    return { board: b, turn: (s && s.turn) || 'fatih', winner: (s && s.winner) || null, winLine: (s && Array.isArray(s.winLine)) ? s.winLine : null, fScore: Number(s && s.fScore) || 0, dScore: Number(s && s.dScore) || 0, round: Number(s && s.round) || 1, updatedAt: Number(s && s.updatedAt) || 0 };
+  }
+  function normRPS(s) {
+    return { round: Number(s && s.round) || 1, fPick: (s && s.fPick) || null, dPick: (s && s.dPick) || null, fScore: Number(s && s.fScore) || 0, dScore: Number(s && s.dScore) || 0, lastResult: (s && s.lastResult) || '', matchWinner: (s && s.matchWinner) || null, scoredRound: Number(s && s.scoredRound) || 0, updatedAt: Number(s && s.updatedAt) || 0 };
+  }
+  function normMem(s) {
+    const cards = (s && Array.isArray(s.cards) && s.cards.length === 16) ? s.cards : makeMemDeck();
+    return { cards, flipped: (s && Array.isArray(s.flipped)) ? s.flipped : [], matched: (s && Array.isArray(s.matched)) ? s.matched : [], turn: (s && s.turn) || 'fatih', fScore: Number(s && s.fScore) || 0, dScore: Number(s && s.dScore) || 0, winner: (s && s.winner) || null, updatedAt: Number(s && s.updatedAt) || 0 };
+  }
+  function normBomb(s) {
+    const leftMs = Math.max(0, Number(s && s.fuseLeftMs) || 0);
+    return { active: !!(s && s.active), holder: (s && s.holder) || 'fatih', cat: (s && s.cat) || BOMB_CATS[0], words: (s && Array.isArray(s.words)) ? s.words : [], fuseLeftMs: leftMs, localFuseEnd: leftMs > 0 ? (Date.now() + leftMs) : 0, fScore: Number(s && s.fScore) || 0, dScore: Number(s && s.dScore) || 0, exploded: (s && s.exploded) || null, updatedAt: Number(s && s.updatedAt) || 0 };
+  }
+
+  // --- 16) ❌⭕ CANLI XOX 2P ---
+  const XOX_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let xoxState = { board: Array(9).fill(''), turn: 'fatih', winner: null, winLine: null, fScore: 0, dScore: 0, round: 1, updatedAt: 0 };
+
+  function pushXOX() {
+    xoxState.updatedAt = Date.now();
+    if (NET && NET.isConnected()) NET.send({ t: 'xox', state: xoxState });
+    if (SYNC.isConnected()) SYNC.putSub('xox', xoxState);
+  }
+  function renderXOX() {
+    const cached = SYNC.getCached();
+    if (cached && cached.xox && (cached.xox.updatedAt || 0) > (xoxState.updatedAt || 0)) xoxState = normXOX(cached.xox);
+    drawXOX();
+  }
+  function drawXOX() {
+    const role = SYNC.getRole();
+    const live = isLive2P();
+    const myTurn = !live || xoxState.turn === role;
+    const turnLabel = xoxState.winner
+      ? (xoxState.winner === 'draw' ? '🤝 Berabere!' : (xoxState.winner === 'fatih' ? '🏆 💙 Fatih Kazandı!' : '🏆 💖 Doğa Kazandı!'))
+      : (xoxState.turn === 'fatih' ? 'Sıra: 💙 Fatih (❌)' : 'Sıra: 💖 Doğa (⭕)');
+    view.innerHTML = `
+      <div class="game-box" style="max-width:560px;margin:0 auto;text-align:center;">
+        <h2 style="margin:0 0 6px;">❌⭕ Canlı XOX 2P</h2>
+        <p style="color:var(--muted);margin:0 0 12px;font-size:13px;">${live ? '🟢 İki cihaz canlı bağlı — sıran gelince hamleni yap!' : '📱 Tek cihaz / Çevrimdışı mod — sırayla dokunun veya aynı odaya bağlanın!'}</p>
+        <div style="display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
+          <span class="badge" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">💙 Fatih (❌): <b>${xoxState.fScore}</b></span>
+          <span class="badge" style="background:rgba(244,114,182,0.18);color:#f9a8d4;">💖 Doğa (⭕): <b>${xoxState.dScore}</b></span>
+          <span class="badge" style="background:rgba(251,191,36,0.18);color:#fde68a;">${turnLabel}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;margin:0 auto 16px;">
+          ${xoxState.board.map((cell, i) => {
+            const isWin = xoxState.winLine && xoxState.winLine.includes(i);
+            const sym = cell === 'fatih' ? '❌' : cell === 'doga' ? '⭕' : '';
+            return `<button type="button" data-xox="${i}" style="height:94px;font-size:40px;font-weight:900;border-radius:16px;border:2px solid ${isWin ? '#fbbf24' : 'rgba(255,255,255,0.14)'};background:${isWin ? 'rgba(251,191,36,0.22)' : 'rgba(255,255,255,0.06)'};color:#fff;cursor:${(!cell && !xoxState.winner && myTurn) ? 'pointer' : 'default'};">${sym}</button>`;
+          }).join('')}
+        </div>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="btn-xox-next">🔄 Yeni Tur</button>
+          <button type="button" class="btn" id="btn-xox-reset">🧹 Skoru Sıfırla</button>
+        </div>
+      </div>
+    `;
+    view.querySelectorAll('[data-xox]').forEach(btn => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.xox);
+        if (xoxState.winner || xoxState.board[idx]) return;
+        if (isLive2P() && xoxState.turn !== SYNC.getRole()) { beep(220, 0.08, 'sawtooth'); return; }
+        xoxState.board[idx] = xoxState.turn;
+        beep(xoxState.turn === 'fatih' ? 540 : 660, 0.06);
+        let won = null;
+        for (const line of XOX_LINES) {
+          const [a, b, c] = line;
+          if (xoxState.board[a] && xoxState.board[a] === xoxState.board[b] && xoxState.board[a] === xoxState.board[c]) {
+            won = xoxState.board[a];
+            xoxState.winLine = line;
+            break;
+          }
+        }
+        if (won) {
+          xoxState.winner = won;
+          if (won === 'fatih') xoxState.fScore++; else xoxState.dScore++;
+          awardPoint(won);
+          beep(880, 0.14, 'triangle');
+        } else if (xoxState.board.every(Boolean)) {
+          xoxState.winner = 'draw';
+          beep(420, 0.1);
+        } else {
+          xoxState.turn = xoxState.turn === 'fatih' ? 'doga' : 'fatih';
+        }
+        pushXOX();
+        drawXOX();
+      };
+    });
+    document.getElementById('btn-xox-next').onclick = () => {
+      xoxState.round++;
+      xoxState.board = Array(9).fill('');
+      xoxState.winner = null;
+      xoxState.winLine = null;
+      xoxState.turn = xoxState.round % 2 === 1 ? 'fatih' : 'doga';
+      pushXOX(); drawXOX(); beep(600, 0.06);
+    };
+    document.getElementById('btn-xox-reset').onclick = () => {
+      xoxState = { board: Array(9).fill(''), turn: 'fatih', winner: null, winLine: null, fScore: 0, dScore: 0, round: 1, updatedAt: Date.now() };
+      pushXOX(); drawXOX(); beep(480, 0.06);
+    };
+  }
+
+  // --- 17) ✊✋✌️ TAŞ-KAĞIT-MAKAS 2P (GİZLİ KİLİT + AYNI ANDA AÇILIŞ) ---
+  const RPS_OPT = { rock: { ico: '🪨', name: 'Taş' }, paper: { ico: '📄', name: 'Kağıt' }, scissors: { ico: '✂️', name: 'Makas' } };
+  let rpsState = { round: 1, fPick: null, dPick: null, fScore: 0, dScore: 0, lastResult: '', matchWinner: null, scoredRound: 0, updatedAt: 0 };
+
+  function pushRPS() {
+    rpsState.updatedAt = Date.now();
+    if (NET && NET.isConnected()) NET.send({ t: 'rps', state: rpsState });
+    if (SYNC.isConnected()) SYNC.putSub('rps', rpsState);
+  }
+  function applyRpsPick(role, pick, roundNum, isLocal) {
+    if (rpsState.matchWinner) return;
+    if (roundNum && roundNum > rpsState.round) { rpsState.round = roundNum; rpsState.fPick = null; rpsState.dPick = null; rpsState.lastResult = ''; }
+    if (role === 'fatih') rpsState.fPick = pick; else rpsState.dPick = pick;
+    if (rpsState.fPick && rpsState.dPick && rpsState.scoredRound !== rpsState.round) {
+      rpsState.scoredRound = rpsState.round;
+      const f = rpsState.fPick, d = rpsState.dPick;
+      if (f === d) {
+        rpsState.lastResult = '🤝 Berabere! İkiniz de ' + RPS_OPT[f].name + ' seçtiniz.';
+      } else if ((f === 'rock' && d === 'scissors') || (f === 'paper' && d === 'rock') || (f === 'scissors' && d === 'paper')) {
+        rpsState.fScore++;
+        rpsState.lastResult = '💙 Fatih bu turu aldı! (' + RPS_OPT[f].ico + ' > ' + RPS_OPT[d].ico + ')';
+      } else {
+        rpsState.dScore++;
+        rpsState.lastResult = '💖 Doğa bu turu aldı! (' + RPS_OPT[d].ico + ' > ' + RPS_OPT[f].ico + ')';
+      }
+      if (rpsState.fScore >= 3) { rpsState.matchWinner = 'fatih'; rpsState.lastResult = '🏆 MAÇI 💙 FATİH KAZANDI!'; if (isLocal) awardPoint('fatih'); beep(900, 0.16, 'triangle'); }
+      else if (rpsState.dScore >= 3) { rpsState.matchWinner = 'doga'; rpsState.lastResult = '🏆 MAÇI 💖 DOĞA KAZANDI!'; if (isLocal) awardPoint('doga'); beep(900, 0.16, 'triangle'); }
+    }
+    if (isLocal) {
+      if (NET && NET.isConnected()) NET.send({ t: 'rps_pick', role, pick, round: rpsState.round });
+      if (SYNC.isConnected()) SYNC.putSub('rps', { ...rpsState, updatedAt: Date.now() });
+    }
+    if (activeTab === 'rps') drawRPS();
+  }
+  function renderRPS() {
+    const cached = SYNC.getCached();
+    if (cached && cached.rps && (cached.rps.updatedAt || 0) > (rpsState.updatedAt || 0)) rpsState = normRPS(cached.rps);
+    drawRPS();
+  }
+  function drawRPS() {
+    const role = SYNC.getRole();
+    const both = !!(rpsState.fPick && rpsState.dPick);
+    const myPick = role === 'fatih' ? rpsState.fPick : rpsState.dPick;
+    const fShow = both ? (RPS_OPT[rpsState.fPick].ico + ' ' + RPS_OPT[rpsState.fPick].name) : (rpsState.fPick ? (role === 'fatih' ? '✅ ' + RPS_OPT[rpsState.fPick].ico : '🔒 Seçti!') : '⏳ Bekleniyor');
+    const dShow = both ? (RPS_OPT[rpsState.dPick].ico + ' ' + RPS_OPT[rpsState.dPick].name) : (rpsState.dPick ? (role === 'doga' ? '✅ ' + RPS_OPT[rpsState.dPick].ico : '🔒 Seçti!') : '⏳ Bekleniyor');
+    view.innerHTML = `
+      <div class="game-box" style="max-width:600px;margin:0 auto;text-align:center;">
+        <h2 style="margin:0 0 6px;">✊✋✌️ Taş-Kağıt-Makas 2P (Best of 5)</h2>
+        <p style="color:var(--muted);margin:0 0 12px;font-size:13px;">İkiniz de gizlice seçiminizi kilitleyin — ikiniz de seçtiğiniz an sonuç açılır! İlk 3 puana ulaşan maçı alır.</p>
+        <div style="display:flex;justify-content:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
+          <span class="badge" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">💙 Fatih: <b>${rpsState.fScore}</b> / 3</span>
+          <span class="badge" style="background:rgba(251,191,36,0.18);color:#fde68a;">Tur #${rpsState.round}</span>
+          <span class="badge" style="background:rgba(244,114,182,0.18);color:#f9a8d4;">💖 Doğa: <b>${rpsState.dScore}</b> / 3</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div class="sf-card-box" style="padding:16px;"><div style="font-size:13px;color:#7dd3fc;font-weight:800;">💙 FATİH</div><div style="font-size:26px;font-weight:900;margin-top:8px;">${fShow}</div></div>
+          <div class="sf-card-box" style="padding:16px;"><div style="font-size:13px;color:#f9a8d4;font-weight:800;">💖 DOĞA</div><div style="font-size:26px;font-weight:900;margin-top:8px;">${dShow}</div></div>
+        </div>
+        ${rpsState.lastResult ? `<div class="sf-card-box" style="margin-bottom:14px;font-size:16px;font-weight:800;color:#fde68a;">${rpsState.lastResult}</div>` : ''}
+        ${(!both && !rpsState.matchWinner) ? `
+          <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Şu an <b>${role === 'fatih' ? '💙 Fatih' : '💖 Doğa'}</b> olarak seçiyorsun ${myPick ? '(Seçimin kilitlendi!)' : ''}:</div>
+          <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+            ${Object.entries(RPS_OPT).map(([k, v]) => `<button type="button" class="btn ${myPick === k ? 'btn-gold' : 'btn-primary'}" data-rps="${k}" style="font-size:18px;padding:12px 20px;">${v.ico} ${v.name}</button>`).join('')}
+          </div>
+        ` : `
+          <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+            ${rpsState.matchWinner ? `<button type="button" class="btn btn-gold" id="btn-rps-newmatch">🏆 Yeni Maç Başlat</button>` : `<button type="button" class="btn btn-green" id="btn-rps-next">➡️ Sonraki Tur</button>`}
+          </div>
+        `}
+      </div>
+    `;
+    view.querySelectorAll('[data-rps]').forEach(btn => {
+      btn.onclick = () => {
+        if (rpsState.matchWinner) return;
+        beep(640, 0.06);
+        applyRpsPick(SYNC.getRole(), btn.dataset.rps, rpsState.round, true);
+      };
+    });
+    const nextBtn = document.getElementById('btn-rps-next');
+    if (nextBtn) nextBtn.onclick = () => { rpsState.round++; rpsState.fPick = null; rpsState.dPick = null; rpsState.lastResult = ''; pushRPS(); drawRPS(); beep(560, 0.06); };
+    const newBtn = document.getElementById('btn-rps-newmatch');
+    if (newBtn) newBtn.onclick = () => { rpsState = { round: 1, fPick: null, dPick: null, fScore: 0, dScore: 0, lastResult: '', matchWinner: null, scoredRound: 0, updatedAt: Date.now() }; pushRPS(); drawRPS(); beep(700, 0.08); };
+  }
+
+  // --- 18) 🧩 ÇİFT HAFIZA KARTLARI 2P (4×4 CANLI) ---
+  const MEM_ICONS = ['☕', '🚢', '💍', '🎄', '🍕', '🎬', '🌹', '✈️'];
+  function makeMemDeck() {
+    const arr = [...MEM_ICONS, ...MEM_ICONS];
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    return arr;
+  }
+  let memState = { cards: makeMemDeck(), flipped: [], matched: [], turn: 'fatih', fScore: 0, dScore: 0, winner: null, updatedAt: 0 };
+  let memTimer = null;
+
+  function pushMem() {
+    memState.updatedAt = Date.now();
+    if (NET && NET.isConnected()) NET.send({ t: 'mem', state: memState });
+    if (SYNC.isConnected()) SYNC.putSub('memory', memState);
+  }
+  function renderMemory() {
+    const cached = SYNC.getCached();
+    if (cached && cached.memory && (cached.memory.updatedAt || 0) > (memState.updatedAt || 0)) memState = normMem(cached.memory);
+    drawMemory();
+  }
+  function drawMemory() {
+    const role = SYNC.getRole();
+    const live = isLive2P();
+    const myTurn = !live || memState.turn === role;
+    const statusTxt = memState.winner
+      ? (memState.winner === 'draw' ? '🤝 Berabere (4-4)!' : (memState.winner === 'fatih' ? '🏆 💙 Fatih Kazandı!' : '🏆 💖 Doğa Kazandı!'))
+      : (memState.turn === 'fatih' ? 'Sıra: 💙 Fatih' : 'Sıra: 💖 Doğa');
+    view.innerHTML = `
+      <div class="game-box" style="max-width:560px;margin:0 auto;text-align:center;">
+        <h2 style="margin:0 0 6px;">🧩 Çift Hafıza Kartları 2P</h2>
+        <p style="color:var(--muted);margin:0 0 12px;font-size:13px;">Eşleşen çifti bulursan +1 puan ve ekstra sıra kazanırsın! İki bilgisayarda kartlar canlı açılır.</p>
+        <div style="display:flex;justify-content:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <span class="badge" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">💙 Fatih: <b>${memState.fScore}</b></span>
+          <span class="badge" style="background:rgba(244,114,182,0.18);color:#f9a8d4;">💖 Doğa: <b>${memState.dScore}</b></span>
+          <span class="badge" style="background:rgba(251,191,36,0.18);color:#fde68a;">${statusTxt}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:380px;margin:0 auto 16px;">
+          ${memState.cards.map((ico, i) => {
+            const isOpen = memState.flipped.includes(i) || memState.matched.includes(i);
+            const isMat = memState.matched.includes(i);
+            return `<button type="button" data-mem="${i}" style="height:80px;font-size:32px;border-radius:14px;border:2px solid ${isMat ? '#34d399' : isOpen ? '#fbbf24' : 'rgba(255,255,255,0.15)'};background:${isMat ? 'rgba(16,185,129,0.22)' : isOpen ? 'rgba(251,191,36,0.18)' : 'rgba(255,255,255,0.06)'};color:#fff;cursor:${(!isOpen && myTurn && memState.flipped.length < 2) ? 'pointer' : 'default'};">${isOpen ? ico : '❓'}</button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-mem-new">🔄 Kartları Karıştır &amp; Yeni Oyun</button>
+      </div>
+    `;
+    view.querySelectorAll('[data-mem]').forEach(btn => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.mem);
+        if (memState.winner || memState.flipped.length >= 2 || memState.flipped.includes(idx) || memState.matched.includes(idx)) return;
+        if (isLive2P() && memState.turn !== SYNC.getRole()) { beep(220, 0.08, 'sawtooth'); return; }
+        memState.flipped = [...memState.flipped, idx];
+        beep(580, 0.05);
+        if (memState.flipped.length === 2) {
+          const [a, b] = memState.flipped;
+          if (memState.cards[a] === memState.cards[b]) {
+            memState.matched = [...memState.matched, a, b];
+            memState.flipped = [];
+            if (memState.turn === 'fatih') memState.fScore++; else memState.dScore++;
+            beep(820, 0.1, 'triangle');
+            if (memState.matched.length === memState.cards.length) {
+              memState.winner = memState.fScore > memState.dScore ? 'fatih' : (memState.dScore > memState.fScore ? 'doga' : 'draw');
+              if (memState.winner !== 'draw') awardPoint(memState.winner);
+            }
+            pushMem(); drawMemory();
+          } else {
+            pushMem(); drawMemory();
+            clearTimeout(memTimer);
+            memTimer = setTimeout(() => {
+              memState.flipped = [];
+              memState.turn = memState.turn === 'fatih' ? 'doga' : 'fatih';
+              pushMem();
+              if (activeTab === 'memory') drawMemory();
+            }, 850);
+          }
+        } else {
+          pushMem(); drawMemory();
+        }
+      };
+    });
+    document.getElementById('btn-mem-new').onclick = () => {
+      clearTimeout(memTimer);
+      memState = { cards: makeMemDeck(), flipped: [], matched: [], turn: 'fatih', fScore: 0, dScore: 0, winner: null, updatedAt: Date.now() };
+      pushMem(); drawMemory(); beep(660, 0.07);
+    };
+  }
+
+  // --- 19) 💣 BOMBA PASLA 2P (CANLI TİKTAK KELİME BOMBASI) ---
+  const BOMB_CATS = [
+    'İstanbul Semtleri', 'Kahve veya İçecek Çeşitleri', 'Türk veya Yabancı Film', 'Tatlı İsimleri',
+    'Tatil Yerleri', 'Yemek İsimleri', 'Şarkıcı veya Grup', 'Hayvan İsimleri', 'Ülkeler',
+    'Ev Eşyaları', 'Renkler veya Çiçekler', 'Birlikte Yapılacak Aktiviteler'
+  ];
+  let bombState = { active: false, holder: 'fatih', cat: BOMB_CATS[0], words: [], fuseLeftMs: 0, localFuseEnd: 0, fScore: 0, dScore: 0, exploded: null, updatedAt: 0 };
+  let bombTickIv = null;
+
+  function pushBomb() {
+    bombState.updatedAt = Date.now();
+    bombState.fuseLeftMs = bombState.active ? Math.max(0, (bombState.localFuseEnd || 0) - Date.now()) : 0;
+    if (NET && NET.isConnected()) NET.send({ t: 'bomb', state: bombState });
+    if (SYNC.isConnected()) SYNC.putSub('bomb', bombState);
+  }
+  function renderBomb() {
+    const cached = SYNC.getCached();
+    if (cached && cached.bomb && (cached.bomb.updatedAt || 0) > (bombState.updatedAt || 0)) bombState = normBomb(cached.bomb);
+    registerCleanup(() => { if (bombTickIv) { clearInterval(bombTickIv); bombTickIv = null; } });
+    drawBomb();
+  }
+  function drawBomb() {
+    if (bombTickIv) { clearInterval(bombTickIv); bombTickIv = null; }
+    const role = SYNC.getRole();
+    const live = isLive2P();
+    const myBomb = !live || bombState.holder === role;
+    const holderName = bombState.holder === 'fatih' ? '💙 Fatih' : '💖 Doğa';
+    view.innerHTML = `
+      <div class="game-box" style="max-width:600px;margin:0 auto;text-align:center;">
+        <h2 style="margin:0 0 6px;">💣 Bomba Pasla 2P</h2>
+        <p style="color:var(--muted);margin:0 0 12px;font-size:13px;">Gizli fitil 12–22 sn arasında rastgele patlar! Kategoriye uygun kelime yazıp bombayı hemen eşine pasla!</p>
+        <div style="display:flex;justify-content:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+          <span class="badge" style="background:rgba(56,189,248,0.18);color:#7dd3fc;">💙 Fatih: <b>${bombState.fScore}</b></span>
+          <span class="badge" style="background:rgba(244,114,182,0.18);color:#f9a8d4;">💖 Doğa: <b>${bombState.dScore}</b></span>
+        </div>
+        <div class="sf-card-box" style="padding:18px;margin-bottom:14px;">
+          <div style="font-size:13px;color:var(--gold);font-weight:800;letter-spacing:.4px;">KATEGORİ: ${bombState.cat}</div>
+          <div id="bomb-ico" style="font-size:64px;margin:10px 0;">${bombState.exploded ? '💥' : (bombState.active ? '💣' : '🧨')}</div>
+          <div style="font-size:16px;font-weight:800;">
+            ${bombState.exploded
+              ? `💥 BOMBA ${bombState.exploded === 'fatih' ? '💙 FATİH' : '💖 DOĞA'}'IN ELİNDE PATLADI! Kazanan: ${bombState.exploded === 'fatih' ? '💖 Doğa' : '💙 Fatih'}!`
+              : (bombState.active ? `🔥 Bomba şu an ${holderName}'da! Hemen pasla!` : 'Başlat düğmesine bas, fitil ateşlensin!')}
+          </div>
+        </div>
+        ${bombState.active ? `
+          <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap;">
+            <input id="bomb-word" class="sf-input" placeholder="${myBomb ? 'Kelime yaz ve Enter\'a bas...' : holderName + ' yazıyor...'}" ${myBomb ? '' : 'disabled'} style="max-width:280px;" />
+            <button type="button" class="btn btn-gold" id="btn-bomb-pass" ${myBomb ? '' : 'disabled'}>⚡ Pasla!</button>
+          </div>
+        ` : `
+          <button type="button" class="btn btn-primary" id="btn-bomb-start" style="font-size:16px;padding:12px 24px;">🔥 Fitili Ateşle &amp; Başlat</button>
+        `}
+        ${bombState.words.length ? `<div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">${bombState.words.slice(-10).map(w => `<span class="badge">${w}</span>`).join('')}</div>` : ''}
+      </div>
+    `;
+    if (bombState.active) {
+      const inp = document.getElementById('bomb-word');
+      const pass = () => {
+        if (!bombState.active || (isLive2P() && bombState.holder !== SYNC.getRole())) return;
+        const val = (inp ? inp.value.trim() : '') || '⚡ Hızlı Pas';
+        bombState.words = [...bombState.words, (bombState.holder === 'fatih' ? '💙 ' : '💖 ') + val].slice(-18);
+        bombState.holder = bombState.holder === 'fatih' ? 'doga' : 'fatih';
+        beep(720, 0.06);
+        pushBomb(); drawBomb();
+      };
+      const pBtn = document.getElementById('btn-bomb-pass');
+      if (pBtn) pBtn.onclick = pass;
+      if (inp) {
+        if (myBomb) setTimeout(() => inp.focus(), 40);
+        inp.onkeydown = (e) => { if (e.key === 'Enter') pass(); };
+      }
+      bombTickIv = setInterval(() => {
+        if (!bombState.active || activeTab !== 'bomb') { clearInterval(bombTickIv); bombTickIv = null; return; }
+        const left = (bombState.localFuseEnd || 0) - Date.now();
+        const ico = document.getElementById('bomb-ico');
+        if (ico) ico.style.transform = (Math.floor(Date.now() / 220) % 2 === 0) ? 'scale(1.12)' : 'scale(0.96)';
+        const canTriggerBoom = !isLive2P() || bombState.holder === SYNC.getRole();
+        if (left <= 0 && canTriggerBoom && !bombState.exploded) {
+          clearInterval(bombTickIv); bombTickIv = null;
+          bombState.active = false;
+          bombState.exploded = bombState.holder;
+          const winner = bombState.holder === 'fatih' ? 'doga' : 'fatih';
+          if (winner === 'fatih') bombState.fScore++; else bombState.dScore++;
+          awardPoint(winner);
+          beep(130, 0.35, 'sawtooth');
+          pushBomb(); drawBomb();
+        } else if (left > 0 && left < 4000) {
+          beep(920, 0.03, 'square');
+        }
+      }, 260);
+    } else {
+      const sBtn = document.getElementById('btn-bomb-start');
+      if (sBtn) sBtn.onclick = () => {
+        const fuseMs = 12000 + Math.floor(Math.random() * 10000);
+        bombState.active = true;
+        bombState.exploded = null;
+        bombState.words = [];
+        bombState.cat = BOMB_CATS[Math.floor(Math.random() * BOMB_CATS.length)];
+        bombState.holder = Math.random() < 0.5 ? 'fatih' : 'doga';
+        bombState.fuseLeftMs = fuseMs;
+        bombState.localFuseEnd = Date.now() + fuseMs;
+        beep(640, 0.08, 'triangle');
+        pushBomb(); drawBomb();
+      };
+    }
+  }
+
+  // --- 20) ⚖️ BU MU O MU? 2P (25 İKİLEM + CANLI UYUM %) ---
+  const TOT_LIST = [
+    ['☕ Sabah Filtre Kahve', '🍵 Akşam Demli Çay'], ['🌊 Boğaz Kenarı Yürüyüş', '⛰️ Dağ Evi Şömine'],
+    ['🎬 Evde Film Maratonu', '🍿 Sinemada IMAX'], ['🍕 İnce Hamur Pizza', '🍔 Gurme Burger'],
+    ['🌅 Erken Kalkanlar', '🌙 Gece Kuşları'], ['🏖️ Yaz Tatili Deniz', '❄️ Kış Tatili Kayak'],
+    ['🚗 Uzun Yol Roadtrip', '✈️ Hızlı Uçak Tatili'], ['🍣 Sushi & Asya Mutfağı', '🥙 Kebap & Ocakbaşı'],
+    ['🎵 Canlı Konser', '🎭 Tiyatro / Stand-Up'], ['🐶 Köpek Sahiplenmek', '🐱 Kedi Sahiplenmek'],
+    ['🏠 Beylikdüzü Geniş Ev', '🏙️ Bakırköy Sahil Ev'], ['📱 Sürpriz Hediyeler', '💬 Uzun Aşk Mektubu'],
+    ['🍰 Çikolatalı Tatlı', '🍋 Sütlü / Meyveli Tatlı'], ['🎮 Birlikte Oyun Gecesi', '🍳 Birlikte Yemek Yapmak'],
+    ['📸 Her Anı Fotoğraflamak', '👀 Sadece Anı Yaşamak'], ['🎉 Kalabalık Yılbaşı Partisi', '🕯️ Baş Başa Romantik Yılbaşı'],
+    ['🥐 Pazar Serpme Kahvaltı', '🥞 Evde Pankek & Kahve'], ['🎧 Türkçe Rock / Pop', '🎷 Caz / Lo-Fi'],
+    ['🛍️ Alışveriş Turu', '📚 Kitapçı & Kafe'], ['🏋️ Birlikte Spor', '🛋️ Birlikte Pazar Tembelemesi'],
+    ['🌍 Avrupa Turu', '🏝️ Tropikal Ada'], ['🍦 Yazın Dondurma', '🌰 Kışın Kestane & Salep'],
+    ['🎨 Müze & Sergi Gezmek', '🎡 Lunapark & Macera'], ['🕰️ Planlı Programlı Tatil', '🎲 Plansız Spontane Gezi'],
+    ['💍 Klasik Romantik Date', '🚀 Çılgın Yeni Deneyim']
+  ];
+  let totIdx = 0;
+  const totLocal = {};
+
+  function getTotVotes() {
+    const c = SYNC.getCached();
+    return (SYNC.isConnected() && c && c.tot) ? c.tot : totLocal;
+  }
+  function renderThisOrThat() {
+    const pair = TOT_LIST[totIdx % TOT_LIST.length];
+    view.innerHTML = `
+      <div class="game-box" style="max-width:620px;margin:0 auto;text-align:center;">
+        <h2 style="margin:0 0 6px;">⚖️ Bu Mu O Mu? (${(totIdx % TOT_LIST.length) + 1}/${TOT_LIST.length})</h2>
+        <p style="color:var(--muted);margin:0 0 14px;font-size:13px;">İki cihazdan aynı anda seçiminizi yapın — eşinle ne kadar uyumlu çıkacaksın?</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+          <button type="button" class="btn btn-primary" id="tot-a" style="padding:24px 14px;font-size:17px;border-radius:18px;">${pair[0]}</button>
+          <button type="button" class="btn btn-gold" id="tot-b" style="padding:24px 14px;font-size:17px;border-radius:18px;">${pair[1]}</button>
+        </div>
+        <div id="tot-res" class="sf-card-box" style="padding:14px;margin-bottom:14px;"></div>
+        <div style="display:flex;justify-content:center;gap:10px;">
+          <button type="button" class="btn" id="tot-prev">⬅️ Önceki</button>
+          <button type="button" class="btn btn-green" id="tot-next">Sonraki ➡️</button>
+        </div>
+      </div>
+    `;
+    const vote = (pick) => {
+      const key = 'q_' + (totIdx % TOT_LIST.length);
+      const r = SYNC.getRole();
+      if (!totLocal[key]) totLocal[key] = {};
+      totLocal[key][r] = pick;
+      const c = SYNC.getCached();
+      if (!c.tot) c.tot = {};
+      if (!c.tot[key]) c.tot[key] = {};
+      c.tot[key][r] = pick;
+      if (NET && NET.isConnected()) NET.send({ t: 'tot', key, role: r, pick });
+      if (SYNC.isConnected()) SYNC.patchSub('tot/' + key, { [r]: pick });
+      beep(pick === 'A' ? 560 : 680, 0.06);
+      syncThisOrThatUI();
+    };
+    document.getElementById('tot-a').onclick = () => vote('A');
+    document.getElementById('tot-b').onclick = () => vote('B');
+    document.getElementById('tot-prev').onclick = () => {
+      totIdx = (totIdx - 1 + TOT_LIST.length) % TOT_LIST.length;
+      if (NET && NET.isConnected()) NET.send({ t: 'tot_idx', idx: totIdx });
+      renderThisOrThat();
+    };
+    document.getElementById('tot-next').onclick = () => {
+      totIdx = (totIdx + 1) % TOT_LIST.length;
+      if (NET && NET.isConnected()) NET.send({ t: 'tot_idx', idx: totIdx });
+      renderThisOrThat();
+    };
+    syncThisOrThatUI();
+  }
+  function syncThisOrThatUI() {
+    const box = document.getElementById('tot-res');
+    if (!box) return;
+    const votes = getTotVotes();
+    const idx = totIdx % TOT_LIST.length;
+    const pair = TOT_LIST[idx];
+    const v = votes['q_' + idx] || {};
+    let answered = 0, matched = 0;
+    Object.values(votes).forEach(item => { if (item && item.fatih && item.doga) { answered++; if (item.fatih === item.doga) matched++; } });
+    const pct = answered ? Math.round((matched / answered) * 100) : 0;
+    const fTxt = v.fatih ? (v.fatih === 'A' ? pair[0] : pair[1]) : '⏳ Seçmedi';
+    const dTxt = v.doga ? (v.doga === 'A' ? pair[0] : pair[1]) : '⏳ Seçmedi';
+    const verdict = (v.fatih && v.doga)
+      ? (v.fatih === v.doga ? '<div style="color:#34d399;font-weight:900;margin-top:6px;">💘 AYNI SEÇİM! Ruh ikizi uyumu!</div>' : '<div style="color:#fda4af;font-weight:900;margin-top:6px;">😂 ZIT KUTUPLAR! İkna turu başlasın!</div>')
+      : '<div style="color:var(--muted);margin-top:6px;">İkiniz de seçince sonuç açılır...</div>';
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;">
+        <div><b>💙 Fatih:</b> ${fTxt}</div>
+        <div><b>💖 Doğa:</b> ${dTxt}</div>
+      </div>
+      ${verdict}
+      ${answered ? `<div style="font-size:12px;color:#fde68a;margin-top:8px;">📊 Toplam Çift Uyumu: <b>%${pct}</b> (${matched}/${answered} eşleşme)</div>` : ''}
+    `;
   }
 
   renderHome();

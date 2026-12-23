@@ -35,7 +35,7 @@ window.SERAY_UI = (() => {
       onHudUpdate: (st, ui) => refreshHud(st, ui),
       onToast: (msg, type) => showToast(msg, type),
       onChatMsg: () => renderChatLog(),
-      onOpenModal: (name) => openModal(name),
+      onOpenModal: (name, bypass) => openModal(name, !!bypass),
       onOpenDialogue: (dlg) => openDialogueBox(dlg),
       onPendingQuestion: (pq) => updateQuestionBanner(pq),
       onZoneChange: (zId) => { updateZoneButtons(zId); updateVisitBanner(zId); },
@@ -409,7 +409,12 @@ window.SERAY_UI = (() => {
 
     // Bottom Dock
     $('btn-dock-build').onclick = () => {
-      if (ENGINE.getUiState().currentZone !== 'home') ENGINE.travelToZone('home');
+      if (ENGINE.getUiState().currentZone !== 'home') {
+        AUDIO.sfx('click');
+        showToast('🔨 Ev dizmek için önce üst çubuktan "🏡 Villa" (Ev) bölgesine dönmelisin!', 'warn');
+        pulseZonePill('home');
+        return;
+      }
       setMode(ENGINE.getUiState().mode === 'build' ? 'play' : 'build');
     };
     $('btn-open-fun').onclick = () => openModal('fun');
@@ -427,7 +432,7 @@ window.SERAY_UI = (() => {
     $('btn-dlg-close').onclick = () => closeDialogueBox();
 
     // Mini TV & Mini YouTube
-    $('btn-mini-tv-expand').onclick = () => openModal('cinema');
+    $('btn-mini-tv-expand').onclick = () => openModal('cinema', true);
     $('btn-mini-tv-stop').onclick = () => { NET.stopScreenShare(true); clearScreenStream(); };
     $('btn-yt-mini-close').onclick = () => {
       $('yt-mini-box').classList.add('hidden');
@@ -529,7 +534,7 @@ window.SERAY_UI = (() => {
     el.style.width = pct + '%';
     el.style.background = pct > 60 ? '#4ade80' : (pct > 35 ? '#facc15' : '#f87171');
   }
-  function updateNetBadge(info) { const el = $('hud-net'); if (!el) return; el.textContent = info.connected ? `🟢 Oda ${info.code}` : `📡 Oda ${info.code}`; el.classList.toggle('online', !!info.connected); }
+  function updateNetBadge(info) { const el = $('hud-net'); if (!el) return; el.textContent = info.connected ? `🟢 Oda ${info.code}${info.pingMs ? ' • ' + info.pingMs + 'ms' : ''}` : `📡 Oda ${info.code}`; el.classList.toggle('online', !!info.connected); }
   function updateCloudBadge(st) {
     const el = $('btn-cloud-save');
     if (!el) return;
@@ -656,7 +661,35 @@ window.SERAY_UI = (() => {
     if (window.SERAY_GAMES) window.SERAY_GAMES.stopRunning();
     document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
   }
-  function openModal(name) {
+  const MODAL_ZONE_REQ = {
+    market:   { zone: 'market', msg: '🛒 Alışveriş yapmak için önce üst çubuktan "🛒 Market" bölgesine gitmelisin!' },
+    career:   { zone: 'work',   msg: '💼 İş ve kariyer vardiyası için önce üst çubuktan "💼 İş" bölgesine gitmelisin!' },
+    school:   { zone: 'school', msg: '🏫 Okul ve karne işlemleri için önce üst çubuktan "🏫 Okul" bölgesine gitmelisin!' },
+    kitchen:  { zone: 'home',   msg: '🍳 Yemek pişirmek ve seraya bakmak için önce "🏡 Villa" (Ev) bölgesine dönmelisin!' },
+    wardrobe: { zone: 'home',   msg: '👗 Kıyafet değiştirmek için önce "🏡 Villa" (Ev) bölgesine dönmelisin!' },
+    cinema:   { zone: 'home',   msg: '🎬 TV & Sinema izlemek için önce "🏡 Villa" (Ev) bölgesine dönmelisin!' },
+    presets:  { zone: 'home',   msg: '🏛️ Hazır villa şablonu uygulamak için önce "🏡 Villa" (Ev) bölgesinde olmalısın!' },
+  };
+  function pulseZonePill(zoneId) {
+    const bar = $('top-zone-bar');
+    if (!bar) return;
+    const pills = bar.querySelectorAll('.zone-pill');
+    const idx = DATA.ZONES.findIndex(z => z.id === zoneId);
+    const pill = idx >= 0 ? pills[idx] : null;
+    if (!pill) return;
+    pill.style.boxShadow = '0 0 0 3px #ffd166, 0 0 18px rgba(255,209,102,0.85)';
+    pill.style.transform = 'scale(1.08)';
+    setTimeout(() => { pill.style.boxShadow = ''; pill.style.transform = ''; }, 2200);
+  }
+  function openModal(name, bypassZoneCheck = false) {
+    const req = !bypassZoneCheck && MODAL_ZONE_REQ[name];
+    const ui = ENGINE.getUiState();
+    if (req && ui && ui.currentZone !== req.zone) {
+      AUDIO.sfx('click');
+      showToast(req.msg, 'warn');
+      pulseZonePill(req.zone);
+      return;
+    }
     closeAllModals(); const el = $('modal-' + name); if (!el) return;
     el.classList.add('open'); AUDIO.sfx('click');
     if (name === 'fun' && window.SERAY_GAMES) window.SERAY_GAMES.renderHub($('fun-body'), closeAllModals);

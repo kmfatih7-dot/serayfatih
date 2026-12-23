@@ -1,16 +1,19 @@
 /* =========================================================
-   SERAYLAND v3.0 — 4 Haneli Oda Kodlu P2P Multiplayer
-   Veri Senkronizasyonu + WebRTC Canlı Ekran Paylaşımı (Sesli)
+   SERAYLAND FINAL — FatihLand-Identical 4-Digit Room P2P Network
+   Auto-Leader / Auto-Peer (Hostless), Automatic Host Migration,
+   Mobile Wake-Up Reconnect, 9.5s Heartbeat & Screen Share
    ========================================================= */
 window.SERAY_NET = (() => {
-  const PREFIX = 'serayland-v3-';
+  const PREFIX = 'serayland-r4-';
   const ICE_SERVERS = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
+    { urls: 'stun:stun4.l.google.com:19302' },
   ];
 
-  let mode = 'offline';
+  let mode = 'offline'; // 'leader' | 'peer' | 'offline'
   let peer = null;
   let conn = null;
   let mediaCall = null;
@@ -22,6 +25,7 @@ window.SERAY_NET = (() => {
   let pingTimer = null;
   let connectTimeout = null;
   let reconnectTimer = null;
+  let reconnectAttempts = 0;
   let manualClose = false;
   let entered = false;
 
@@ -37,14 +41,22 @@ window.SERAY_NET = (() => {
     onPeerLeft: null,
     onRemoteStream: null,
     onScreenShareEnded: null,
+    onData: null,
   };
 
   function setCallbacks(cbs) { callbacks = { ...callbacks, ...cbs }; }
   function parseRoomCode(raw) {
-    const d = String(raw || '').replace(/\D/g, '');
+    let s = String(raw || '').trim();
+    const m = s.match(/[?&]room=([A-Za-z0-9-]+)/i);
+    if (m) s = m[1];
+    const d = s.replace(/\D/g, '');
     return d.length >= 4 ? d.slice(-4) : '';
   }
   function generateRoomCode() { return String(Math.floor(1000 + Math.random() * 9000)); }
+
+  function getPeerOptions() {
+    return { debug: 0, config: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 } };
+  }
 
   function clearTimers() {
     if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
@@ -59,9 +71,7 @@ window.SERAY_NET = (() => {
     }
     try { mediaCall?.close(); } catch {}
     mediaCall = null;
-    if (notifyPeer && conn && conn.open) {
-      send({ t: 'screen_stop' });
-    }
+    if (notifyPeer && conn && conn.open) send({ t: 'screen_stop' });
   }
 
   function cleanup() {
@@ -69,6 +79,7 @@ window.SERAY_NET = (() => {
     clearTimers();
     stopScreenShare(false);
     connected = false;
+    reconnectAttempts = 0;
     try { conn?.close(); } catch {}
     try { peer?.destroy(); } catch {}
     conn = null; peer = null; mode = 'offline';
@@ -79,62 +90,85 @@ window.SERAY_NET = (() => {
     try { conn.send(msg); return true; } catch { return false; }
   }
 
-  function startPing() {
-    if (pingTimer) clearInterval(pingTimer);
-    lastRecvAt = Date.now();
-    pingTimer = setInterval(() => {
-      if (!conn || !conn.open) return;
-      if (lastRecvAt && Date.now() - lastRecvAt > 12000) {
-        const dead = conn;
-        connected = false;
-        conn = null;
-        clearInterval(pingTimer); pingTimer = null;
-        try { dead.close(); } catch {}
-        callbacks.onPeerLeft?.();
-        callbacks.onStatus?.({ mode, connected: false, code: roomCode, pingMs: 0 });
-        if (!manualClose && roomCode) {
-          reconnectTimer = setTimeout(() => { if (!manualClose && !connected && roomCode) enterRoom(roomCode, null, true); }, 1500);
-        }
-        return;
-      }
-      send({ t: 'ping', ts: Date.now() });
-    }, 3000);
-  }
-
   function attachPeerMediaListener(p) {
     p.on('call', (call) => {
-      call.answer(); // receive-only answer for partner's shared screen!
+      call.answer();
       mediaCall = call;
-      call.on('stream', (remoteStream) => {
-        callbacks.onRemoteStream?.(remoteStream);
-      });
-      call.on('close', () => {
-        callbacks.onScreenShareEnded?.();
-      });
+      call.on('stream', (remoteStream) => callbacks.onRemoteStream?.(remoteStream));
+      call.on('close', () => callbacks.onScreenShareEnded?.());
     });
   }
 
-  function wireConnection(c) {
+  function schedulePeerFailover() {
+    if (manualClose || mode !== 'peer' || !roomCode || connected) return;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    reconnectAttempts++;
+
+    if (reconnectAttempts <= 1) {
+      reconnectTimer = setTimeout(() => {
+        if (manualClose || connected || mode !== 'peer' || !roomCode) return;
+        try {
+          if (peer && !peer.destroyed) {
+            if (peer.disconnected) peer.reconnect();
+            if (conn) { try { conn.close(); } catch {} conn = null; }
+            const c = peer.connect(PREFIX + roomCode, { reliable: true, serialization: 'json' });
+            wireConnection(c);
+            reconnectTimer = setTimeout(() => {
+              if (!manualClose && !connected && mode === 'peer') tryClaimLeader(null, true);
+            }, 2600);
+          } else {
+            tryClaimLeader(null, true);
+          }
+        } catch {
+          tryClaimLeader(null, true);
+        }
+      }, 1500);
+    } else {
+      tryClaimLeader(null, true);
+    }
+  }
+
+  function wireConnection(c, onOpenOnce = null) {
     conn = c;
     c.on('open', () => {
+      if (c !== conn) return;
+      if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      reconnectAttempts = 0;
       connected = true;
-      startPing();
+      lastRecvAt = performance.now();
+      if (pingTimer) clearInterval(pingTimer);
+      send({ t: 'ping', ts: performance.now() });
+      pingTimer = setInterval(() => {
+        if (!connected || !conn || !conn.open) return;
+        if (lastRecvAt && performance.now() - lastRecvAt > 9500) {
+          const dead = conn;
+          connected = false;
+          conn = null;
+          clearInterval(pingTimer); pingTimer = null;
+          try { dead.close(); } catch {}
+          callbacks.onPeerLeft?.();
+          callbacks.onStatus?.({ mode, connected: false, code: roomCode, pingMs: 0 });
+          if (mode === 'peer') schedulePeerFailover();
+          return;
+        }
+        send({ t: 'ping', ts: performance.now() });
+      }, 2500);
+      if (onOpenOnce) onOpenOnce();
       callbacks.onStatus?.({ mode, connected: true, code: roomCode, pingMs });
       callbacks.onPeerJoined?.();
-      // If we are already sharing screen when partner joins, push stream to them!
       if (localStream && peer && c.peer) {
-        try {
-          mediaCall = peer.call(c.peer, localStream);
-        } catch {}
+        try { mediaCall = peer.call(c.peer, localStream); } catch {}
       }
     });
 
     c.on('data', (msg) => {
       if (c !== conn || !msg || typeof msg !== 'object') return;
-      lastRecvAt = Date.now();
+      lastRecvAt = performance.now();
       if (msg.t === 'ping') { send({ t: 'pong', ts: msg.ts }); return; }
       if (msg.t === 'pong') {
-        pingMs = Math.max(1, Date.now() - (msg.ts || Date.now()));
+        const rtt = Math.max(1, Math.round((performance.now() - (msg.ts || performance.now())) / 2));
+        pingMs = pingMs ? Math.round(pingMs * 0.6 + rtt * 0.4) : rtt;
         callbacks.onStatus?.({ mode, connected: true, code: roomCode, pingMs });
         return;
       }
@@ -151,32 +185,145 @@ window.SERAY_NET = (() => {
     c.on('close', () => {
       if (c !== conn) return;
       connected = false;
+      conn = null;
       if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
       callbacks.onPeerLeft?.();
       callbacks.onStatus?.({ mode, connected: false, code: roomCode, pingMs: 0 });
-      if (!manualClose && roomCode) {
-        reconnectTimer = setTimeout(() => { if (!manualClose && !connected && roomCode) enterRoom(roomCode, null, true); }, 2000);
-      }
+      if (mode === 'peer') schedulePeerFailover();
     });
 
     c.on('error', () => {
       if (c !== conn) return;
       connected = false;
       callbacks.onStatus?.({ mode, connected: false, code: roomCode, pingMs: 0 });
+      if (mode === 'peer') schedulePeerFailover();
     });
   }
 
-  let onlineBound = false;
-  function bindOnlineRecovery() {
-    if (onlineBound) return;
-    onlineBound = true;
-    window.addEventListener('online', () => {
-      if (manualClose || !roomCode) return;
-      if (peer && !peer.destroyed && peer.disconnected) {
-        try { peer.reconnect(); } catch {}
-      } else if (!connected) {
-        enterRoom(roomCode, null, true);
+  function tryClaimLeader(onReady, isFailover = false) {
+    clearTimers();
+    if (peer) { try { peer.destroy(); } catch {} peer = null; }
+    conn = null;
+    connected = false;
+    mode = 'leader';
+    let settled = false;
+
+    if (typeof Peer === 'undefined') {
+      entered = true;
+      if (!isFailover) onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+      return;
+    }
+
+    peer = new Peer(PREFIX + roomCode, getPeerOptions());
+    attachPeerMediaListener(peer);
+
+    connectTimeout = setTimeout(() => {
+      if (!settled && !entered) {
+        settled = true; entered = true;
+        onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
       }
+    }, 5500);
+
+    peer.on('open', () => {
+      if (settled) return;
+      settled = true;
+      if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+      mode = 'leader';
+      entered = true;
+      callbacks.onStatus?.({ mode: 'leader', connected, code: roomCode, pingMs });
+      if (!isFailover) onReady?.({ mode: 'leader', code: roomCode, connected: false });
+    });
+
+    peer.on('connection', (incoming) => {
+      if (conn && conn !== incoming) {
+        const old = conn; conn = null; connected = false;
+        if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
+        try { old.close(); } catch {}
+      }
+      wireConnection(incoming);
+    });
+
+    peer.on('disconnected', () => {
+      if (peer && !peer.destroyed && !manualClose) { try { peer.reconnect(); } catch {} }
+    });
+
+    peer.on('error', (err) => {
+      if (err?.type === 'unavailable-id' && !settled) {
+        settled = true;
+        if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+        try { peer.destroy(); } catch {}
+        peer = null;
+        connectAsPeer(onReady, isFailover);
+        return;
+      }
+      if (!settled) {
+        settled = true;
+        if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+        entered = true;
+        if (!isFailover) onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+      }
+    });
+  }
+
+  function connectAsPeer(onReady, isFailover = false) {
+    if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+    mode = 'peer';
+    let settled = false;
+
+    peer = new Peer(undefined, getPeerOptions());
+    attachPeerMediaListener(peer);
+
+    connectTimeout = setTimeout(() => {
+      if (!settled && !connected) {
+        settled = true;
+        tryClaimLeader(onReady, isFailover);
+      }
+    }, 5500);
+
+    peer.on('open', () => {
+      if (settled) return;
+      const c = peer.connect(PREFIX + roomCode, { reliable: true, serialization: 'json' });
+      wireConnection(c, () => {
+        if (!settled) {
+          settled = true;
+          if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+          entered = true;
+          onReady?.({ mode: 'peer', code: roomCode, connected: true });
+        }
+      });
+    });
+
+    peer.on('disconnected', () => {
+      if (peer && !peer.destroyed && !manualClose) { try { peer.reconnect(); } catch {} }
+    });
+
+    peer.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
+        if (err?.type === 'peer-unavailable') {
+          tryClaimLeader(onReady, isFailover);
+        } else {
+          entered = true; mode = 'leader';
+          onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
+        }
+      }
+    });
+  }
+
+  let lifecycleBound = false;
+  function bindLifecycle() {
+    if (lifecycleBound) return;
+    lifecycleBound = true;
+    const recover = () => {
+      if (manualClose || !roomCode) return;
+      if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch {} }
+      if (!connected && mode === 'peer') schedulePeerFailover();
+      else if (!peer) tryClaimLeader(null, true);
+    };
+    window.addEventListener('online', recover);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') recover();
     });
   }
 
@@ -200,78 +347,23 @@ window.SERAY_NET = (() => {
     return stream;
   }
 
-  function joinAsPeer(onReady) {
-    try { peer?.destroy(); } catch {}
-    mode = 'peer';
-    peer = new Peer(undefined, { debug: 0, config: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 } });
-    attachPeerMediaListener(peer);
-
-    peer.on('open', () => {
-      const c = peer.connect(PREFIX + roomCode, { reliable: true });
-      wireConnection(c);
-      if (!entered) { entered = true; clearTimeout(connectTimeout); onReady?.({ mode: 'peer', code: roomCode, connected: false }); }
-    });
-    peer.on('disconnected', () => {
-      if (peer && !peer.destroyed && !manualClose) { try { peer.reconnect(); } catch {} }
-    });
-    peer.on('error', (err) => {
-      if (err && err.type === 'peer-unavailable' && !manualClose && roomCode) {
-        reconnectTimer = setTimeout(() => { if (!manualClose && !connected) enterRoom(roomCode, onReady, true); }, 1200);
-        return;
-      }
-      if (!entered) { entered = true; mode = 'offline'; onReady?.({ mode: 'offline', code: roomCode, connected: false }); }
-    });
-  }
-
-  function enterRoom(codeInput, onReady, isReconnect = false) {
+  function enterRoom(codeInput, onReady) {
     if (typeof onReady !== 'function') onReady = null;
-    if (!isReconnect) cleanup();
-    else {
-      clearTimers();
-      connected = false;
-      try { conn?.close(); } catch {}
-      try { peer?.destroy(); } catch {}
-      conn = null; peer = null;
-    }
+    cleanup();
     manualClose = false;
-    entered = isReconnect;
+    entered = false;
     roomCode = parseRoomCode(codeInput);
     if (!roomCode) return false;
-    bindOnlineRecovery();
+    bindLifecycle();
 
     if (typeof Peer === 'undefined') {
-      mode = 'offline';
-      onReady?.({ mode: 'offline', code: roomCode, connected: false });
+      mode = 'leader';
+      entered = true;
+      onReady?.({ mode: 'leader', code: roomCode, connected: false, offline: true });
       return true;
     }
 
-    mode = 'leader';
-    peer = new Peer(PREFIX + roomCode, { debug: 0, config: { iceServers: ICE_SERVERS, iceCandidatePoolSize: 4 } });
-    attachPeerMediaListener(peer);
-
-    connectTimeout = setTimeout(() => {
-      if (!entered) { entered = true; onReady?.({ mode: 'leader', code: roomCode, connected: false }); }
-    }, 3500);
-
-    peer.on('open', () => {
-      clearTimeout(connectTimeout);
-      if (!entered) { entered = true; onReady?.({ mode: 'leader', code: roomCode, connected: false }); }
-      callbacks.onStatus?.({ mode: 'leader', connected, code: roomCode, pingMs });
-    });
-
-    peer.on('disconnected', () => {
-      if (peer && !peer.destroyed && !manualClose) { try { peer.reconnect(); } catch {} }
-    });
-
-    peer.on('connection', (c) => {
-      if (conn && conn !== c && conn.open) { try { conn.close(); } catch {} }
-      wireConnection(c);
-    });
-
-    peer.on('error', (err) => {
-      if (err && err.type === 'unavailable-id') { clearTimeout(connectTimeout); joinAsPeer(onReady); }
-      else if (!entered) { entered = true; clearTimeout(connectTimeout); mode = 'offline'; onReady?.({ mode: 'offline', code: roomCode, connected: false }); }
-    });
+    tryClaimLeader(onReady, false);
     return true;
   }
 

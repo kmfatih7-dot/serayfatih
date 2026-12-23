@@ -1036,10 +1036,11 @@ window.DOGALAND_ENGINE = (() => {
   }
 
   function pickNeededMomPrep(preferIdx, selfNpc) {
-    const prepPool = ['sliced_sucuk', 'chopped_veg', 'cut_fries', 'sliced_mushroom'];
-    const isBusyOrOnPass = (ingId) =>
-      state.passItems.some((pi) => (typeof pi === 'string' ? pi : pi.item) === ingId) ||
-      (state.staffNpcs || []).some((o) => o !== selfNpc && (o.targetId === ingId || o.hand === ingId));
+    // 6 önemli doğrama/hazırlık malzemesi: Sucuk, Sebze (Biber/Domates), Patates, Mantar, Açılmış Hamur, Küp Tavuk
+    const prepPool = ['sliced_sucuk', 'chopped_veg', 'cut_fries', 'sliced_mushroom', 'rolled_dough', 'diced_chicken'];
+    const countOnPass = (ingId) => state.passItems.filter((pi) => (typeof pi === 'string' ? pi : pi.item) === ingId).length;
+    const isBusyByOther = (ingId) => (state.staffNpcs || []).some((o) => o !== selfNpc && (o.targetId === ingId || o.hand === ingId));
+    // Önce bekleyen müşterilerin siparişlerindeki eksik ön-hazırlık malzemelerine öncelik ver
     for (const c of state.customers) {
       if (c.state !== 'waiting_food') continue;
       for (const it of c.orderItems || []) {
@@ -1047,16 +1048,21 @@ window.DOGALAND_ENGINE = (() => {
         const r = DATA.getRecipe(it.recipeId);
         if (!r || !r.ingredients) continue;
         for (const ingId of r.ingredients) {
-          if (prepPool.includes(ingId) && !isBusyOrOnPass(ingId)) {
+          if (prepPool.includes(ingId) && countOnPass(ingId) === 0 && !isBusyByOther(ingId)) {
             return ingId;
           }
         }
       }
     }
-    const favs = ['sliced_sucuk', 'chopped_veg', 'cut_fries', 'sliced_mushroom'];
-    const pick = favs[preferIdx % favs.length];
-    if (!isBusyOrOnPass(pick)) return pick;
-    return favs.find((id) => !isBusyOrOnPass(id)) || null;
+    // Siparişte yoksa 6 malzemeden tezgahta henüz olmayanları rastgele seç
+    const missing = prepPool.filter((id) => countOnPass(id) === 0 && !isBusyByOther(id));
+    if (missing.length > 0) {
+      return missing[Math.floor(Math.random() * missing.length)];
+    }
+    // Hepsinden varsa bile ihtiyaç halinde 6'ya tamamlayacak şekilde rastgele seç
+    const notBusy = prepPool.filter((id) => !isBusyByOther(id));
+    const pool = notBusy.length ? notBusy : prepPool;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function updateStaffNpcs(dt) {
@@ -1077,13 +1083,13 @@ window.DOGALAND_ENGINE = (() => {
               npc.targetY = l.isBarSeat ? l.y + 34 : l.y + 62;
               npc.bubble = '🍽️ Topluyor';
             } else {
-              moveNpcToward(npc, npc.homeX, npc.homeY, 130, dt);
+              moveNpcToward(npc, npc.homeX, npc.homeY, 165, dt);
             }
           }
         } else if (npc.state === 'to_spill') {
           const sp = state.spills.find((s) => s.id === npc.targetId);
           if (!sp) { npc.state = 'idle'; continue; }
-          if (moveNpcToward(npc, sp.x, sp.y, 175, dt)) {
+          if (moveNpcToward(npc, sp.x, sp.y, 215, dt)) {
             const idx = state.spills.findIndex((s) => s.id === sp.id);
             if (idx !== -1) {
               state.spills.splice(idx, 1);
@@ -1097,14 +1103,14 @@ window.DOGALAND_ENGINE = (() => {
         } else if (npc.state === 'to_dirty') {
           const tbl = state.tables.find((t) => t.id === npc.targetId && t.status === 'dirty');
           if (!tbl) { npc.state = 'idle'; continue; }
-          if (moveNpcToward(npc, npc.targetX, npc.targetY, 175, dt)) {
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 215, dt)) {
             tbl.status = 'empty';
             npc.hand = 'dirty_plate';
             npc.state = 'to_sink'; npc.bubble = '🫧 Lavaboya';
             emitSfx('playChop');
           }
         } else if (npc.state === 'to_sink') {
-          if (moveNpcToward(npc, 65, 146, 175, dt)) {
+          if (moveNpcToward(npc, 65, 146, 215, dt)) {
             npc.hand = null;
             npc.state = 'idle'; npc.bubble = null;
             emitSfx('playPour');
@@ -1136,11 +1142,11 @@ window.DOGALAND_ENGINE = (() => {
             npc.bubble = '🍽️ Servise';
             continue;
           }
-          moveNpcToward(npc, npc.homeX, npc.homeY, 130, dt);
+          moveNpcToward(npc, npc.homeX, npc.homeY, 165, dt);
         } else if (npc.state === 'to_order') {
           const c = state.customers.find((x) => x.id === npc.targetId && x.state === 'waiting_order');
           if (!c) { npc.state = 'idle'; continue; }
-          if (moveNpcToward(npc, npc.targetX, npc.targetY, 185, dt)) {
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 225, dt)) {
             c.state = 'waiting_food';
             c.patience = Math.min(c.maxPatience, c.patience + 22);
             emitSfx('playOrderBell');
@@ -1149,7 +1155,7 @@ window.DOGALAND_ENGINE = (() => {
             npc.state = 'idle'; npc.bubble = null;
           }
         } else if (npc.state === 'to_pass') {
-          if (moveNpcToward(npc, 258, 146, 185, dt)) {
+          if (moveNpcToward(npc, 258, 146, 225, dt)) {
             const c = state.customers.find((x) => x.id === npc.targetId && x.state === 'waiting_food');
             const idx = c ? state.passItems.findIndex((pi) => {
               const id = typeof pi === 'string' ? pi : pi.item;
@@ -1184,7 +1190,7 @@ window.DOGALAND_ENGINE = (() => {
               continue;
             }
           }
-          if (moveNpcToward(npc, npc.targetX, npc.targetY, 185, dt)) {
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 225, dt)) {
             const match = c.orderItems.find((it) => !it.served && it.recipeId === npc.hand);
             if (match) {
               match.served = true;
@@ -1200,10 +1206,10 @@ window.DOGALAND_ENGINE = (() => {
           }
         }
       } else if (npc.kind === 'cashier') {
-        moveNpcToward(npc, npc.homeX, npc.homeY, 140, dt);
+        moveNpcToward(npc, npc.homeX, npc.homeY, 175, dt);
         npc.timer -= dt;
         if (npc.timer <= 0) {
-          npc.timer = 1.8;
+          npc.timer = 1.0;
           npc.bubble = null;
           const billCust = state.customers.find((c) => c.state === 'waiting_bill');
           if (billCust) {
@@ -1227,12 +1233,11 @@ window.DOGALAND_ENGINE = (() => {
         const isGulsemin = npc.kind === 'mom_gulsemin';
         if (npc.state === 'idle') {
           npc.bubble = null;
-          moveNpcToward(npc, npc.homeX, npc.homeY, 115, dt);
+          moveNpcToward(npc, npc.homeX, npc.homeY, 155, dt);
           npc.timer -= dt;
           if (npc.timer <= 0) {
-            npc.timer = 9.5 + Math.random() * 4.5;
-            const momCount = state.passItems.filter((pi) => pi && pi.by === 'mom').length;
-            if (momCount < 2 && state.passItems.length < 5) {
+            npc.timer = 2.6 + Math.random() * 2.2;
+            if (state.passItems.length < 6) {
               const nextIng = pickNeededMomPrep(isGulsemin ? 0 : 1, npc);
               if (nextIng) {
                 npc.targetId = nextIng;
@@ -1242,14 +1247,14 @@ window.DOGALAND_ENGINE = (() => {
             }
           }
         } else if (npc.state === 'to_fridge') {
-          if (moveNpcToward(npc, isGulsemin ? 64 : 84, 108, 125, dt)) {
+          if (moveNpcToward(npc, isGulsemin ? 64 : 84, 108, 165, dt)) {
             npc.state = 'to_prep';
             npc.bubble = '🔪 Doğruyor';
           }
         } else if (npc.state === 'to_prep') {
-          if (moveNpcToward(npc, isGulsemin ? 154 : 188, 108, 125, dt)) {
+          if (moveNpcToward(npc, isGulsemin ? 154 : 188, 108, 165, dt)) {
             npc.state = 'chopping';
-            npc.timer = 2.0;
+            npc.timer = 1.35;
           }
         } else if (npc.state === 'chopping') {
           npc.walking = false;
@@ -1260,9 +1265,8 @@ window.DOGALAND_ENGINE = (() => {
             npc.bubble = '❤️ Tezgaha';
           }
         } else if (npc.state === 'to_pass') {
-          if (moveNpcToward(npc, isGulsemin ? 225 : 275, 146, 130, dt)) {
-            const momCountNow = state.passItems.filter((pi) => pi && pi.by === 'mom').length;
-            if (npc.hand && momCountNow < 2 && state.passItems.length < 6) {
+          if (moveNpcToward(npc, isGulsemin ? 225 : 275, 146, 170, dt)) {
+            if (npc.hand && state.passItems.length < 6) {
               state.passItems.push({ item: npc.hand, quality: 96, by: 'mom' });
               const meta = DATA.getItemMeta(npc.hand);
               const quote = isGulsemin
@@ -1273,6 +1277,7 @@ window.DOGALAND_ENGINE = (() => {
               hudDirty = true;
             }
             npc.hand = null;
+            npc.targetId = null;
             npc.state = 'idle';
             npc.bubble = null;
           }
@@ -1287,11 +1292,11 @@ window.DOGALAND_ENGINE = (() => {
         };
         if (npc.state === 'idle') {
           npc.bubble = null;
-          moveNpcToward(npc, npc.homeX, npc.homeY, 125, dt);
+          moveNpcToward(npc, npc.homeX, npc.homeY, 165, dt);
           npc.timer -= dt;
           if (npc.timer <= 0) {
-            npc.timer = isBarista ? 3.2 : 4.4;
-            if (state.passItems.length < 5) {
+            npc.timer = isBarista ? 1.4 : 1.8;
+            if (state.passItems.length < 6) {
               // Find an unserved ordered dish/drink not already on pass or being made by another NPC
               let wantedRecipe = null;
               for (const c of state.customers) {
@@ -1318,9 +1323,9 @@ window.DOGALAND_ENGINE = (() => {
             }
           }
         } else if (npc.state === 'to_station') {
-          if (moveNpcToward(npc, npc.targetX, npc.targetY, 150, dt)) {
+          if (moveNpcToward(npc, npc.targetX, npc.targetY, 195, dt)) {
             npc.state = 'making';
-            npc.timer = isBarista ? 2.2 : 3.0;
+            npc.timer = isBarista ? 1.4 : 1.9;
           }
         } else if (npc.state === 'making') {
           npc.walking = false;
@@ -1331,7 +1336,7 @@ window.DOGALAND_ENGINE = (() => {
             npc.bubble = '🍽️ Tezgaha';
           }
         } else if (npc.state === 'to_pass') {
-          if (moveNpcToward(npc, isBarista ? 316 : 258, 146, 155, dt)) {
+          if (moveNpcToward(npc, isBarista ? 316 : 258, 146, 200, dt)) {
             if (npc.hand && state.passItems.length < 6) {
               const r = DATA.getRecipe(npc.hand);
               state.passItems.push({ item: npc.hand, quality: isBarista ? 94 : 93, by: npc.kind });

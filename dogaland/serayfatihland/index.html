@@ -5,21 +5,64 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SERAYFATİHLAND FINAL — Online Çift Oyunları, Turnuvalar &amp; Testler Stüdyosu</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
+  <!-- FATİHLAND TARZI GİRİŞ LOBİSİ -->
+  <div id="sf-lobby" class="sf-lobby">
+    <div class="sf-lobby-card">
+      <div class="sf-lobby-pill">💘 SERAYFATİHLAND • FINAL • CANLI 2P ARENA</div>
+      <h1 class="sf-lobby-title">SERAYFATİHLAND</h1>
+      <p class="sf-lobby-sub">Aynı 4 haneli oda kodunu girin — Fatih &amp; Doğa iki ayrı cihazdan anlık P2P + Firebase bağlantısıyla aynı odada oynayın!</p>
+
+      <div class="sf-lobby-roles">
+        <button type="button" id="lobby-pick-fatih" class="sf-role-card active">
+          <span class="sf-role-ico">💙</span>
+          <div><strong>Fatih</strong><small>Oyuncu 1</small></div>
+        </button>
+        <button type="button" id="lobby-pick-doga" class="sf-role-card">
+          <span class="sf-role-ico">💖</span>
+          <div><strong>Doğa</strong><small>Oyuncu 2</small></div>
+        </button>
+      </div>
+
+      <div class="sf-lobby-room">
+        <div class="sf-lobby-room-head">
+          <label for="sf-lobby-code">🔑 4 Haneli Oda Kodu</label>
+          <div style="display:flex;gap:5px;">
+            <button type="button" id="sf-lobby-rand" class="btn btn-sm">🎲 Yeni Kod</button>
+            <button type="button" id="sf-lobby-copy" class="btn btn-sm">📋 Kopyala</button>
+            <button type="button" id="sf-lobby-link" class="btn btn-sm">🔗 Link</button>
+          </div>
+        </div>
+        <input type="text" id="sf-lobby-code" class="sf-lobby-input" maxlength="4" inputmode="numeric" placeholder="2026" />
+        <div class="sf-lobby-cloud-row">
+          <span id="sf-lobby-badge" style="color:var(--gold);font-weight:700;">☁️ Oda kaydı kontrol ediliyor...</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="sf-lobby-reset" class="btn btn-sm hidden" style="border-color:rgba(244,63,94,0.55);color:#fda4af;">🗑️ Bu Odayı Sıfırla</button>
+            <button type="button" id="sf-lobby-cloud" class="btn btn-sm btn-green">☁️ Bulut: Açık ✓</button>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" id="sf-lobby-enter" class="btn btn-primary" style="width:100%;padding:14px;font-size:15px;">💘 Odaya Gir ve Başla</button>
+      <a href="../" onclick="if(window.parent&&window.parent!==window){event.preventDefault();window.parent.postMessage({type:'DOGALAND_HOME'},'*');}else if(location.protocol==='file:'){event.preventDefault();location.href='../index.html';}" class="btn btn-sm" style="margin-top:10px;width:100%;">🏠 Ana Menüye Dön</a>
+    </div>
+  </div>
+
   <header class="sf-topbar">
     <div class="sf-brand">
       <a href="../" onclick="if(window.parent&&window.parent!==window){event.preventDefault();window.parent.postMessage({type:'DOGALAND_HOME'},'*');}else if(location.protocol==='file:'){event.preventDefault();location.href='../index.html';}" class="btn btn-sm">🏠 Ana Menü</a>
       <div>
         <h1>💘 SERAYFATİHLAND <span style="font-size:12px;color:var(--gold);-webkit-text-fill-color:var(--gold);">FINAL</span></h1>
-        <small>Fatih &amp; Doğa — 15 Oyunluk Canlı Online Çift Stüdyosu</small>
+        <small>Fatih &amp; Doğa — 20 Modluk Canlı Online Çift Stüdyosu</small>
       </div>
     </div>
     <div class="sf-top-actions">
       <div class="room-bar">
         <button type="button" class="role-pill active" id="role-fatih">💙 Fatih</button>
         <button type="button" class="role-pill" id="role-doga">💖 Doğa</button>
-        <input type="text" id="sf-room-input" class="room-input" placeholder="Oda Kodu (2026)" maxlength="8" />
+        <input type="text" id="sf-room-input" class="room-input" placeholder="2026" maxlength="4" inputmode="numeric" />
         <button type="button" class="btn btn-sm btn-primary" id="btn-sf-connect">☁️ Bağlan</button>
         <span class="pill" id="sf-room-status">📶 Çevrimdışı</span>
       </div>
@@ -29,6 +72,8 @@
       <button type="button" class="btn btn-sm" id="btn-sf-home">✨ Tümü</button>
     </div>
   </header>
+
+  <div id="sf-partner-bar" class="sf-partner-bar hidden"></div>
 
   <div id="sf-settings-modal" class="sf-modal-overlay hidden">
     <div class="sf-modal-box">
@@ -41,7 +86,12 @@
   </div>
 
   <nav class="sf-nav" id="sf-nav">
-    <button class="nav-tab active" data-tab="home">🏠 Tümü (15)</button>
+    <button class="nav-tab active" data-tab="home">🏠 Tümü (20)</button>
+    <button class="nav-tab" data-tab="xox">❌⭕ XOX 2P</button>
+    <button class="nav-tab" data-tab="rps">✊✋✌️ Taş-Kağıt-Makas</button>
+    <button class="nav-tab" data-tab="memory">🧩 Hafıza 2P</button>
+    <button class="nav-tab" data-tab="bomb">💣 Bomba Pasla</button>
+    <button class="nav-tab" data-tab="thisorthat">⚖️ Bu Mu O Mu?</button>
     <button class="nav-tab" data-tab="reflex">⚡ Refleks 2P</button>
     <button class="nav-tab" data-tab="wavelength">📡 Zihin Dalgası</button>
     <button class="nav-tab" data-tab="wordchain">🎯 Kelime Zinciri</button>
@@ -62,6 +112,7 @@
   <main class="sf-main" id="sf-view"></main>
 
   <script src="../serayland/js/cloud.js"></script>
+  <script src="network.js"></script>
   <script src="sync.js"></script>
   <script src="data.js"></script>
   <script src="app.js"></script>
